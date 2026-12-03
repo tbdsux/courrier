@@ -605,6 +605,9 @@ func (a *app) messageList(c *ui.Context) {
 	searching := strings.TrimSpace(a.query) != ""
 	a.msgList.Key = func(i int) any { return a.msgs[i].ID }
 	a.msgList.Selected, a.msgList.Selection = &a.msgRow, &a.chosen
+	// Shortcuts act on the chosen rows wherever the focus is, so they keep
+	// their tint rather than going gray when the reader takes the focus.
+	a.msgList.KeepAccent = true
 
 	ui.Column(c).Fill().Background(a.pal.card).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(16, 16, 12, 16).Children(func() {
