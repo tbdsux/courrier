@@ -253,7 +253,7 @@ func (a *app) messageCard(c *ui.Context, r *reader, i int) {
 				ui.Text(c, locales.ConvNotDownloaded()).TextColor(t.TextMuted).Wrap()
 
 			default:
-				a.cardNotes(c, m, body)
+				a.cardNotes(c, r, m, body)
 
 				text := body.Text
 				if strings.TrimSpace(text) == "" {
@@ -312,7 +312,7 @@ func (a *app) focusOn(r *reader, m store.Message) {
 // The page
 
 // pageLink acts on a link of the conversation's page: courrier://reply/ID,
-// all/ID, forward/ID, save/ID?part=P.
+// all/ID, forward/ID, save/ID?part=P, rsvp/ID?answer=PARTSTAT.
 func (a *app) pageLink(u *url.URL) {
 	r := a.cur
 	if r == nil {
@@ -336,6 +336,11 @@ func (a *app) pageLink(u *url.URL) {
 					a.saveAttachment(m, at)
 				}
 			}
+
+		case "rsvp":
+			if p := u.Query().Get("answer"); slices.Contains(rsvps, p) {
+				a.answerInvite(r, m, p)
+			}
 		}
 	}
 }
@@ -343,7 +348,7 @@ func (a *app) pageLink(u *url.URL) {
 // pageKey changes when the page of r in theme would.
 func (r *reader) pageKey(theme string) string {
 	var sb strings.Builder
-	fmt.Fprint(&sb, theme, r.remote, r.view, i18n.Locale()) // the page's own words are in it
+	fmt.Fprint(&sb, theme, r.remote, r.view, i18n.Locale(), r.answers) // the page's own words are in it
 
 	for _, m := range r.thread {
 		b, has := r.bodies[m.ID] // an empty body downloaded shows other than none
@@ -449,12 +454,16 @@ details.more[open] > summary { display: none; }
 .note { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; padding: 6px 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .note span { flex: 1; }
 .note.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.note a { border: 1px solid var(--border); border-radius: 16px; padding: 3px 12px; color: var(--text); text-decoration: none; font-weight: 500; white-space: nowrap; }
+.note a:hover { background: var(--hover); }
+.note a.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.note .rsvp { flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .acts { display: flex; gap: 8px; padding: 16px 0 16px 44px; }
 .acts a { border: 1px solid var(--border); border-radius: 18px; padding: 6px 16px; color: var(--text); text-decoration: none; font-weight: 500; }
 .acts a:hover, .att a:hover { background: var(--hover); }
 @media print {
   body { padding: 0; }
-  .acts, .ql, details.q > summary { display: none; }
+  .acts, .ql, details.q > summary, .note a { display: none; }
 }
 `
 
@@ -731,7 +740,7 @@ func (r *reader) pageCard(sb *strings.Builder, i int) {
 	fmt.Fprintf(sb, `<div class="sub snip">%s</div><div class="sub to">%s</div></div></summary><div class="content">`, esc(m.Snippet), esc(recipients(m)))
 
 	if has {
-		pageNotes(sb, m, b)
+		r.pageNotes(sb, m, b)
 	}
 
 	switch {
