@@ -31,6 +31,7 @@ type Draft struct {
 	InReplyTo     string // the Message-ID of the message answered
 	References    string // space separated
 	Files         []File
+	Calendar      string // an answer to an invite (iCalendar, METHOD:REPLY), sent in place of the HTML part
 }
 
 // Addrs parses an address list, skipping what doesn't parse, as names
@@ -150,6 +151,10 @@ func Build(d Draft, date time.Time) (raw []byte, rcpts []string, err error) {
 	parts := []struct {
 		typ, body string
 	}{{"text/plain", d.Text}, {"text/html", d.htmlPart()}}
+	if d.Calendar != "" {
+		parts[1].typ, parts[1].body = "text/calendar; method=REPLY", d.Calendar
+	}
+
 	writeParts := func(iw *gomail.InlineWriter) error {
 		for _, p := range parts {
 			var ph gomail.InlineHeader
