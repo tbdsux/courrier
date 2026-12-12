@@ -113,6 +113,10 @@ dark themes too.
 
 ## Interaction specs
 
+- **Attachments**: a chip opens one in the system's app for its type, with
+  Save beside it. Programs, scripts, installers and disk images are only
+  saved. What opens is written to `attachments` in the app's cache folder
+  and swept after a day.
 - **Optimistic actions** update the list at once; failures show as a
   notice and stay queued for retry. A move or delete shows an Undo toast;
   it can be undone for 10 minutes.

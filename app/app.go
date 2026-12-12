@@ -77,6 +77,8 @@ type app struct {
 	link         linkAsk                                  // a message's link to open once the user agrees
 	saveFile     func(title, name string) (string, error) // asks where to save; "" when canceled
 	openFile     func(title string) (string, error)       // asks for a file to read; "" when canceled
+	openPath     func(path string) error                  // opens a file in the system's app for it
+	attDir       string                                   // where attachments are written to open
 	pickDir      func(title string) (string, error)       // asks for a folder; "" when canceled
 	undo         *undoMove                                // a move just made, for its Undo toast
 	askExpunge   bool

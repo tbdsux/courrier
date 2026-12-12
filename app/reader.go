@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"courrier/app/locales"
 	courrier "courrier/mail"
@@ -385,6 +387,102 @@ func humanSize(n int64) string {
 func (a *app) saveAttachment(m store.Message, at courrier.Attachment) {
 	// The name is the sender's: as a path it would choose the folder too.
 	a.saveMessage(m, locales.DialogSaveAttachment(), fileName(at.Filename), func(raw []byte) ([]byte, error) { return courrier.Part(raw, at.Part) })
+}
+
+// openAttachment writes a part to the attachments folder and opens it in
+// the system's app for its type. What could run code is only saved: a
+// program run from mail is how most malware starts, and a warning before
+// it is clicked through by habit.
+func (a *app) openAttachment(m store.Message, at courrier.Attachment) {
+	name := attachmentName(at.Filename)
+	if a.openPath == nil || riskyType(name) {
+		a.saveAttachment(m, at)
+		return
+	}
+
+	fetch, dir, open, update := a.rawFetcher(m), a.attDir, a.openPath, a.update
+	go fetch(func(raw []byte, err error) {
+		var path string
+		if err == nil {
+			var data []byte
+			if data, err = courrier.Part(raw, at.Part); err == nil {
+				path, err = writeAttachment(dir, m.ID, at.Part, name, data)
+			}
+		}
+
+		if err == nil {
+			quarantine(path)
+			err = open(path)
+		}
+
+		if err != nil {
+			update(func() { a.toast = locales.ToastOpenAttachmentFailed(name, err.Error()) })
+		}
+	})
+}
+
+// attachmentName makes a part's file name, which the sender chose, safe to
+// write: its last element only, without what a system refuses or what
+// hides the real extension, and never empty.
+func attachmentName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) { // right-to-left overrides, zero-width spaces
+			return -1
+		}
+		return r
+	}, fileName(s[strings.LastIndexAny(s, `/\`)+1:]))
+
+	// Windows drops the dots and spaces at the end, which would hide ".exe." from riskyType.
+	if s = strings.Trim(s, " ."); s == "" {
+		return "attachment"
+	}
+
+	return s
+}
+
+// runsCode lists the file types that run code when opened rather than show a
+// document: programs, scripts, installers, shortcuts and the disk images
+// that carry them. A list can't be complete: what slips past still has
+// the quarantine mark, which makes the system check it.
+var runsCode = strings.Fields(`
+	.exe .com .scr .pif .cpl .msi .msp .msix .appx .appinstaller .application .gadget .xll
+	.bat .cmd .ps1 .psm1 .vbs .vbe .js .jse .wsf .wsh .hta .msc .reg .inf .chm .py .pyw
+	.lnk .url .scf .webloc .iso .img .vhd .vhdx .jar
+	.app .command .tool .terminal .workflow .action .pkg .mpkg .dmg
+	.sh .run .desktop .appimage .deb .rpm .snap .flatpakref`)
+
+// riskyType tells whether opening a file named name could run code.
+func riskyType(name string) bool {
+	return slices.Contains(runsCode, strings.ToLower(filepath.Ext(name)))
+}
+
+// writeAttachment writes a part to a folder of its own in dir, for the
+// system to open, and returns its path.
+func writeAttachment(dir string, id int64, part, name string, data []byte) (string, error) {
+	sub := filepath.Join(dir, fmt.Sprintf("%d-%s", id, fileName(part)))
+	path := filepath.Join(sub, name)
+	if filepath.Dir(path) != sub || !filepath.IsLocal(name) { // a path, or a device name on Windows
+		return "", fmt.Errorf("unsafe file name %q", name)
+	}
+
+	if err := os.MkdirAll(sub, 0o700); err != nil {
+		return "", err
+	}
+
+	now := time.Now()
+	os.Chtimes(sub, now, now) // opened again: kept from the sweep a day more
+
+	return path, os.WriteFile(path, data, 0o600)
+}
+
+// sweepAttachments deletes what openAttachment wrote over a day ago.
+func sweepAttachments(dir string, now time.Time) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > 24*time.Hour {
+			os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 // quarantine marks a file saved from mail as downloaded, so the system

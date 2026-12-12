@@ -1,0 +1,153 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	courrier "courrier/mail"
+	"courrier/store"
+)
+
+func TestAttachmentName(t *testing.T) {
+	for in, want := range map[string]string{
+		"report.pdf":                            "report.pdf",
+		"../../Library/LaunchAgents/evil.plist": "evil.plist",
+		`C:\Windows\System32\evil.dll`:          "evil.dll",
+		"":                                      "attachment",
+		"..":                                    "attachment",
+		"dir/":                                  "attachment",
+		"setup.exe. . ":                         "setup.exe",
+		"invoice\u202Efdp.exe":                  "invoicefdp.exe",
+		"a\x00b\x7f\u0085c\u200b.pdf":           "a_bc.pdf",
+		`re: what?.pdf`:                         "re_ what_.pdf",
+	} {
+		if got := attachmentName(in); got != want {
+			t.Errorf("attachmentName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRiskyType(t *testing.T) {
+	for name, want := range map[string]bool{
+		"setup.EXE":       true,
+		"invoice.pdf.exe": true,
+		"run.sh":          true,
+		"Installer.dmg":   true,
+		"photos.iso":      true,
+		"report.pdf":      false,
+		"notes.txt":       false,
+		"README":          false,
+		"exe":             false,
+	} {
+		if got := riskyType(name); got != want {
+			t.Errorf("riskyType(%q) = %v", name, got)
+		}
+	}
+
+	if !riskyType(attachmentName("evil.exe.")) {
+		t.Error("a trailing dot hides .exe")
+	}
+}
+
+func TestWriteAttachmentStaysInItsFolder(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"", ".", "..", "../evil", "a/b"} {
+		if _, err := writeAttachment(dir, 1, "2", name, []byte("x")); err == nil {
+			t.Errorf("wrote %q", name)
+		}
+	}
+
+	path, err := writeAttachment(dir, 7, "1.2", "a.pdf", []byte("pdf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := filepath.Join(dir, "7-1.2", "a.pdf"); path != want {
+		t.Errorf("path %q, want %q", path, want)
+	}
+
+	if b, _ := os.ReadFile(path); string(b) != "pdf" {
+		t.Errorf("wrote %q", b)
+	}
+}
+
+func TestSweepAttachments(t *testing.T) {
+	dir := t.TempDir()
+	old, _ := writeAttachment(dir, 1, "2", "old.pdf", nil)
+	recent, _ := writeAttachment(dir, 3, "2", "new.pdf", nil)
+	then := time.Now().Add(-25 * time.Hour)
+	os.Chtimes(filepath.Dir(old), then, then)
+
+	sweepAttachments(dir, time.Now())
+
+	if _, err := os.Stat(filepath.Dir(old)); !os.IsNotExist(err) {
+		t.Errorf("kept a day-old attachment: %v", err)
+	}
+
+	if _, err := os.Stat(recent); err != nil {
+		t.Errorf("swept a new attachment: %v", err)
+	}
+}
+
+// A program is only ever saved, even from a link the message's own HTML
+// could hold.
+func TestOpenRiskyAttachmentSaves(t *testing.T) {
+	asked := make(chan string, 1)
+	a := &app{
+		openPath: func(path string) error { t.Errorf("opened %s", path); return nil },
+		saveFile: func(_, name string) (string, error) { asked <- name; return "", nil },
+	}
+	a.openAttachment(store.Message{}, courrier.Attachment{Filename: "invoice.pdf.exe"})
+
+	if got := <-asked; got != "invoice.pdf.exe" {
+		t.Errorf("save dialog got %q", got)
+	}
+}
+
+func TestOpenAttachment(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"), memSecrets{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer st.Close()
+	acc := store.Account{DisplayName: "Jane", Email: "jane@example.com", InUsername: "jane", SMTPUsername: "jane"}
+	srv := store.Server{Name: "x", Protocol: "pop3", InHost: "h", InPort: 995, InSecurity: "tls", SMTPHost: "h", SMTPPort: 465, SMTPSecurity: "tls", Hidden: true}
+	if err := st.SaveAccount(&acc, &srv, "pw", "pw"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.SetFolders(acc.ID, []courrier.Folder{{Path: "INBOX", Special: "inbox"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	raw := []byte(strings.ReplaceAll("From: ann@example.com\nSubject: File\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: text/plain\n\nsee attached\n--b\nContent-Type: application/pdf\nContent-Disposition: attachment; filename=\"../a.pdf\"\nContent-Transfer-Encoding: base64\n\nJVBERi0=\n--b--\n", "\n", "\r\n"))
+	h, b, _ := courrier.Parse(raw)
+	if err := st.AddPOP3(acc.ID, "a", h, b, raw); err != nil {
+		t.Fatal(err)
+	}
+
+	a := newApp(st, func(fn func()) { fn() })
+	ms, err := st.Messages(a.folders[0].ID, 1)
+	if err != nil || len(ms) != 1 {
+		t.Fatalf("%d messages: %v", len(ms), err)
+	}
+
+	_, body, _ := st.Message(ms[0].ID)
+	opened := make(chan string, 1)
+	a.attDir = t.TempDir()
+	a.openPath = func(path string) error { opened <- path; return nil }
+	a.openAttachment(ms[0], body.Attachments[0])
+
+	path := <-opened
+	if filepath.Dir(filepath.Dir(path)) != a.attDir || filepath.Base(path) != "a.pdf" {
+		t.Errorf("opened %s, not in %s", path, a.attDir)
+	}
+
+	if got, _ := os.ReadFile(path); string(got) != "%PDF-" {
+		t.Errorf("wrote %q", got)
+	}
+}

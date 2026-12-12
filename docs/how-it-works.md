@@ -37,7 +37,7 @@ Each account has one `mail.Syncer`, running in its own goroutine:
 - What the user waits for (opening a message, its header or source, a
   page of older mail) goes over a second IMAP connection, opened on demand,
   so it doesn't wait behind a sync. Opening fetches only the text and
-  inline images; attachments are fetched when saved. Between requests,
+  inline images; attachments are fetched when saved or opened. Between requests,
   that connection fetches the bodies of the newest unread Inbox mail ahead.
 - **POP3**: polled every 5 minutes; mail is kept locally, optionally left on
   the server. POP3 mail lives only in the cache, so the cache sweep never drops it.
