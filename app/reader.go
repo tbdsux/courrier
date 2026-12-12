@@ -385,8 +385,7 @@ func humanSize(n int64) string {
 // saveAttachment asks where to save a part, and fetches it unless the
 // message is stored whole (POP3).
 func (a *app) saveAttachment(m store.Message, at courrier.Attachment) {
-	// The name is the sender's: as a path it would choose the folder too.
-	a.saveMessage(m, locales.DialogSaveAttachment(), fileName(at.Filename), func(raw []byte) ([]byte, error) { return courrier.Part(raw, at.Part) })
+	a.saveMessage(m, locales.DialogSaveAttachment(), attachmentName(at.Filename), func(raw []byte) ([]byte, error) { return courrier.Part(raw, at.Part) })
 }
 
 // openAttachment writes a part to the attachments folder and opens it in

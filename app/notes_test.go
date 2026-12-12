@@ -108,8 +108,8 @@ func TestSaveAttachmentNameIsNoPath(t *testing.T) {
 	}}
 	a.saveAttachment(store.Message{}, courrier.Attachment{Filename: "../../Library/LaunchAgents/evil.plist"})
 
-	if got := <-asked; strings.ContainsAny(got, `/\`) {
-		t.Errorf("save dialog got the path %q", got)
+	if got := <-asked; got != "evil.plist" {
+		t.Errorf("save dialog got %q", got)
 	}
 }
 
