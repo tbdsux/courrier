@@ -42,6 +42,7 @@ type reader struct {
 	view    int      // 0 plain text, 1 HTML
 	remote  bool     // remote images allowed
 	mine    []string // my addresses, which replies skip
+	muted   bool     // its conversation's new replies skip the Inbox
 	// Left the mailing list, or leaving it, with one click.
 	unsubscribed bool
 	guessed      map[int64]string // unsubscribe links found in bodies read so far, "" for none
@@ -370,6 +371,8 @@ func (a *app) reloadMail() {
 				r.thread = th // a reply sent joins it
 			}
 
+			r.muted = a.isMuted(r.thread)
+
 			a.loadBodies(r)
 		} else if a.msgRow < 0 {
 			a.cur = nil // gone from the server
@@ -433,7 +436,7 @@ func (a *app) openMessage(m store.Message) {
 	}
 
 	r := &reader{thread: thread, bodies: map[int64]courrier.Body{}, open: map[int64]bool{}, quotes: map[int64]bool{},
-		wasSeen: map[int64]bool{}, asked: map[int64]bool{}, remote: a.set.RemoteImages, mine: a.myAddrs()}
+		wasSeen: map[int64]bool{}, asked: map[int64]bool{}, remote: a.set.RemoteImages, mine: a.myAddrs(), muted: a.isMuted(thread)}
 	r.m = thread[len(thread)-1] // the newest, else the newest unread
 	for _, x := range thread {
 		r.wasSeen[x.ID] = x.Seen

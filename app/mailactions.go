@@ -33,6 +33,7 @@ var shortcuts = []shortcut{
 	{"U", "Mark read or unread", locales.ShortcutMarkReadOrUnread, 0, ui.KeyU, false, func(a *app) { a.toggleRead(a.targets()) }},
 	{"S", "Flag or unflag", locales.ShortcutFlagOrUnflag, 0, ui.KeyS, false, func(a *app) { a.toggleFlag(a.targets()) }},
 	{"Z", "Snooze", locales.ShortcutSnooze, 0, ui.KeyZ, false, func(a *app) { a.askSnooze(a.targets()) }},
+	{"M", "Mute or unmute", locales.ShortcutMuteOrUnmute, 0, ui.KeyM, false, func(a *app) { a.toggleMute(a.targets()) }},
 	{"E", "Archive", locales.ShortcutArchive, 0, ui.KeyE, false, func(a *app) { a.archive(a.targets()) }},
 	{"!", "Junk or not junk", locales.ShortcutJunk, ui.Shift, ui.Key1, false, func(a *app) { a.junk(a.targets()) }},
 	{"#", "Delete", locales.ShortcutDelete, ui.Shift, ui.Key3, false, func(a *app) { a.deleteMessages(a.targets()) }},
@@ -435,6 +436,7 @@ type undoMove struct {
 	u        store.Undo
 	accounts []int64
 	ms       []store.Message
+	also     func() error // undone with the move
 }
 
 // move moves ms into folder, or their account's folder of special use,
@@ -523,13 +525,101 @@ func (a *app) undoToast(c *ui.Context) {
 	}
 
 	c.ToastAction(um.msg, locales.CommonUndo(), func() {
-		if err := a.st.Restore(um.u); err != nil {
+		err := a.st.Restore(um.u)
+		if err == nil && um.also != nil {
+			err = um.also()
+		}
+
+		if err != nil {
 			a.toast = locales.ToastUndoFailed(err.Error())
 		}
 
 		a.flush(um.ms)
 		a.reloadMail()
 	})
+}
+
+// toggleMute mutes the conversations of ms, or unmutes them when all are.
+func (a *app) toggleMute(ms []store.Message) {
+	ids := idsOf(ms)
+	if len(ids) == 0 {
+		return
+	}
+
+	muted, err := a.st.Muted(ids)
+	if err != nil {
+		a.toast = locales.ToastMuteFailed(err.Error())
+		return
+	}
+
+	if slices.ContainsFunc(ids, func(id int64) bool { return !muted[id] }) {
+		a.mute(ms)
+	} else {
+		a.unmute(ms)
+	}
+}
+
+// threadsOf are the conversations of ms.
+func threadsOf(ms []store.Message) []int64 {
+	var out []int64
+	for _, m := range ms {
+		out = append(out, m.Thread)
+	}
+
+	return out
+}
+
+// mute mutes the conversations of ms, so their new replies skip the
+// Inbox, and archives those of ms in the Inbox. Undo unmutes them too.
+func (a *app) mute(ms []store.Message) {
+	if err := a.st.Mute(threadsOf(ms)); err != nil {
+		a.toast = locales.ToastMuteFailed(err.Error())
+		return
+	}
+
+	var inbox []store.Message
+	for _, m := range ms {
+		if m.Special == "inbox" {
+			inbox = append(inbox, m)
+		}
+	}
+
+	a.undo = nil
+	a.move(inbox, 0, "archive", locales.ToastMuted())
+
+	if a.undo == nil { // nothing left the Inbox
+		a.reloadMail()
+		a.toast = locales.ToastMuted()
+		return
+	}
+
+	a.undo.also = func() error { return a.st.Unmute(threadsOf(ms)) }
+}
+
+func (a *app) unmute(ms []store.Message) {
+	if err := a.st.Unmute(threadsOf(ms)); err != nil {
+		a.toast = locales.ToastUnmuteFailed(err.Error())
+		return
+	}
+
+	a.reloadMail()
+	a.toast = locales.ToastUnmuted()
+}
+
+// isMuted tells whether the conversation of ms is muted.
+func (a *app) isMuted(ms []store.Message) bool {
+	muted, err := a.st.Muted(idsOf(ms))
+	return err == nil && len(muted) > 0
+}
+
+// muteLabel names toggleMute for ms: Unmute when they are the muted
+// conversation shown.
+func (a *app) muteLabel(ms []store.Message) string {
+	if r := a.cur; r != nil && r.muted && len(ms) == 1 && slices.ContainsFunc(r.thread, func(x store.Message) bool { return x.ID == ms[0].ID }) {
+		return locales.ActionUnmute()
+	}
+
+	return locales.ActionMute()
 }
 
 // askSnooze asks until when to snooze ms.
@@ -717,6 +807,10 @@ func (a *app) messageMenu(m *ui.Menu, row store.Message) {
 	m.Submenu(locales.ActionMoveTo(), func(sub *ui.Menu) { a.moveMenu(sub, ms) })
 	m.Submenu(locales.ActionSnooze(), func(sub *ui.Menu) { a.snoozeMenu(sub, ms) })
 
+	if m.Item(a.muteLabel(ms)).Shortcut(bound("M")).Chosen() {
+		a.toggleMute(ms)
+	}
+
 	if len(ms) == 1 && m.Item(locales.ActionSaveEML()).Chosen() {
 		a.saveEML(row)
 	}
@@ -769,6 +863,11 @@ func (a *app) actionButtons(c *ui.Context) {
 
 	buttonMenu(c, iconButton(c, moveIcon, locales.ActionMove(), locales.ActionMoveTip()), func(m *ui.Menu) { a.moveMenu(m, ms) })
 	buttonMenu(c, iconButton(c, clockIcon, locales.ActionSnooze(), locales.ActionSnoozeTip()), func(m *ui.Menu) { a.snoozeMenu(m, ms) })
+
+	mute := a.muteLabel(ms)
+	if iconButton(c, muteIcon, mute, locales.ActionWithKey(mute, "m")).Clicked() {
+		a.toggleMute(ms)
+	}
 }
 
 // manyChosen is the message pane while several rows are chosen.

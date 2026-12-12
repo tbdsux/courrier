@@ -318,6 +318,23 @@ func (a *app) unsubscribeBanner(c *ui.Context, r *reader) {
 	ui.Divider(c)
 }
 
+// muteBanner says the conversation shown is muted, above its messages,
+// with a way to unmute it.
+func (a *app) muteBanner(c *ui.Context, r *reader) {
+	if !r.muted {
+		return
+	}
+
+	ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 24).Background(a.pal.sidebar).Children(func() {
+		ui.Text(c, locales.NoteMuted()).Wrap().Grow(1).Shrink(1)
+
+		if ui.Button(c, locales.ActionUnmute()).Clicked() {
+			a.unmute(r.thread)
+		}
+	})
+	ui.Divider(c)
+}
+
 // linkHost is the host of a link UnsubscribeLink found.
 func linkHost(link string) string {
 	u, err := url.Parse(link)

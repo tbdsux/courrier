@@ -451,3 +451,67 @@ func TestConversation(t *testing.T) {
 		t.Errorf("ungrouped %q", subjectsShown(a))
 	}
 }
+
+func TestMuteConversation(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	shown := notified(a)
+	day := time.Date(2026, 10, 20, 10, 0, 0, 0, time.Local)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 4, FromName: "Eve", MessageID: "trip@x", Subject: "Trip", Date: day.Add(3 * time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	click(t, tt, 0, "Trip")
+	key(tt, 0, ui.KeyM)
+
+	if got := subjectsShown(a); got != "Newest,Launch plan,Oldest" || !tt.HasText("Muted") {
+		t.Fatalf("after muting: %s", got)
+	}
+
+	// Undo brings it back, unmuted.
+	click(t, tt, 0, "Undo")
+	trip, _, _ := st.MessageByUID(acc, "INBOX", 4)
+	if muted, _ := st.Muted([]int64{trip.ID}); subjectsShown(a) != "Trip,Newest,Launch plan,Oldest" || len(muted) > 0 {
+		t.Fatalf("after undo: %s, muted %v", subjectsShown(a), muted)
+	}
+
+	// Muted, it says so when open, and unmutes from there.
+	if err := st.Mute([]int64{trip.Thread}); err != nil {
+		t.Fatal(err)
+	}
+
+	click(t, tt, 0, "Trip")
+
+	if !tt.HasText("You muted this conversation") {
+		t.Fatalf("no note: %v", tt.Texts())
+	}
+
+	click(t, tt, 0, "Unmute")
+
+	if muted, _ := st.Muted([]int64{trip.ID}); tt.HasText("You muted this conversation") || len(muted) > 0 {
+		t.Errorf("still muted: %v", muted)
+	}
+
+	// Muted again, a reply skips the Inbox, read and unannounced.
+	click(t, tt, 0, "Trip")
+	key(tt, 0, ui.KeyM)
+
+	if subjectsShown(a) != "Newest,Launch plan,Oldest" {
+		t.Fatalf("not archived: %s", subjectsShown(a))
+	}
+
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 5, FromName: "Eve", MessageID: "re-trip@x", Refs: []string{"trip@x"}, Subject: "Re: Trip", Date: day.Add(4 * time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.notifyNew(acc, a.sortNew(a.newMail(acc, []courrier.NewMail{{Path: "INBOX", UIDs: []uint32{5}}})))
+
+	if len(*shown) != 0 {
+		t.Errorf("notified %+v", *shown)
+	}
+
+	if _, ok, _ := st.MessageByUID(acc, "INBOX", 5); ok {
+		t.Error("the muted reply stays in the Inbox")
+	}
+}
