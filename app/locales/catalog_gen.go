@@ -584,6 +584,16 @@ func (msgs Messages) ActionArchiveTip() string {
 	return Catalog.Format(msgs.locale, "actionArchiveTip", nil)
 }
 
+// ActionBlock says "Block {address}"
+// in the language the app shows.
+func ActionBlock(address string) string { return In(i18n.Locale()).ActionBlock(address) }
+
+// ActionBlock says "Block {address}"
+// in the language of msgs.
+func (msgs Messages) ActionBlock(address string) string {
+	return Catalog.Format(msgs.locale, "actionBlock", map[string]any{"address": address})
+}
+
 // ActionDeleteTip says "Delete (#)"
 // in the language the app shows.
 func ActionDeleteTip() string { return In(i18n.Locale()).ActionDeleteTip() }
@@ -734,6 +744,16 @@ func (msgs Messages) ActionSnoozeTip() string {
 	return Catalog.Format(msgs.locale, "actionSnoozeTip", nil)
 }
 
+// ActionUnblock says "Unblock {address}"
+// in the language the app shows.
+func ActionUnblock(address string) string { return In(i18n.Locale()).ActionUnblock(address) }
+
+// ActionUnblock says "Unblock {address}"
+// in the language of msgs.
+func (msgs Messages) ActionUnblock(address string) string {
+	return Catalog.Format(msgs.locale, "actionUnblock", map[string]any{"address": address})
+}
+
 // ActionUnflag says "Unflag"
 // in the language the app shows.
 func ActionUnflag() string { return In(i18n.Locale()).ActionUnflag() }
@@ -764,6 +784,36 @@ func AuthorMe() string { return In(i18n.Locale()).AuthorMe() }
 // in the language of msgs.
 func (msgs Messages) AuthorMe() string {
 	return Catalog.Format(msgs.locale, "authorMe", nil)
+}
+
+// BlockBody says "Its mail in your Inbox moves to Junk now, and new mail from it will too. You can unblock it later, or delete its rule…"
+// in the language the app shows.
+func BlockBody() string { return In(i18n.Locale()).BlockBody() }
+
+// BlockBody says "Its mail in your Inbox moves to Junk now, and new mail from it will too. You can unblock it later, or delete its rule…"
+// in the language of msgs.
+func (msgs Messages) BlockBody() string {
+	return Catalog.Format(msgs.locale, "blockBody", nil)
+}
+
+// BlockConfirm says "Block"
+// in the language the app shows.
+func BlockConfirm() string { return In(i18n.Locale()).BlockConfirm() }
+
+// BlockConfirm says "Block"
+// in the language of msgs.
+func (msgs Messages) BlockConfirm() string {
+	return Catalog.Format(msgs.locale, "blockConfirm", nil)
+}
+
+// BlockTitle says "Block {address}?"
+// in the language the app shows.
+func BlockTitle(address string) string { return In(i18n.Locale()).BlockTitle(address) }
+
+// BlockTitle says "Block {address}?"
+// in the language of msgs.
+func (msgs Messages) BlockTitle(address string) string {
+	return Catalog.Format(msgs.locale, "blockTitle", map[string]any{"address": address})
 }
 
 // CheckBothOK says "Connected to both servers."
@@ -5416,6 +5466,16 @@ func (msgs Messages) ToastArchived() string {
 	return Catalog.Format(msgs.locale, "toastArchived", nil)
 }
 
+// ToastBlocked says "Blocked {address}"
+// in the language the app shows.
+func ToastBlocked(address string) string { return In(i18n.Locale()).ToastBlocked(address) }
+
+// ToastBlocked says "Blocked {address}"
+// in the language of msgs.
+func (msgs Messages) ToastBlocked(address string) string {
+	return Catalog.Format(msgs.locale, "toastBlocked", map[string]any{"address": address})
+}
+
 // ToastChangeFailed says "Couldn't change it: {error}"
 // in the language the app shows.
 func ToastChangeFailed(error string) string { return In(i18n.Locale()).ToastChangeFailed(error) }
@@ -5972,6 +6032,16 @@ func ToastTakeBackFailed(error string) string { return In(i18n.Locale()).ToastTa
 // in the language of msgs.
 func (msgs Messages) ToastTakeBackFailed(error string) string {
 	return Catalog.Format(msgs.locale, "toastTakeBackFailed", map[string]any{"error": error})
+}
+
+// ToastUnblocked says "Unblocked {address}"
+// in the language the app shows.
+func ToastUnblocked(address string) string { return In(i18n.Locale()).ToastUnblocked(address) }
+
+// ToastUnblocked says "Unblocked {address}"
+// in the language of msgs.
+func (msgs Messages) ToastUnblocked(address string) string {
+	return Catalog.Format(msgs.locale, "toastUnblocked", map[string]any{"address": address})
 }
 
 // ToastUndoFailed says "Couldn't undo: {error}"

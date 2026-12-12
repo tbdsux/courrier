@@ -1,0 +1,104 @@
+package main
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	courrier "courrier/mail"
+)
+
+func TestBlockSender(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	day := time.Date(2026, 10, 21, 10, 0, 0, 0, time.Local)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{
+		{UID: 4, FromName: "Bob Lee", FromAddr: "BOB@example.com", Subject: "Follow-up", Date: day},
+		{UID: 5, FromName: "Jo", FromAddr: "jo.bob@example.com", Subject: "Lookalike", Date: day.Add(time.Hour)},
+		{UID: 6, FromName: "Jane", FromAddr: "jane@example.com", Subject: "Note to self", Date: day.Add(2 * time.Hour)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+
+	// Not for the user's own address.
+	if err := tt.RightClick("Note to self"); err != nil {
+		t.Fatal(err)
+	}
+
+	if menu := tt.Menu(); slices.Contains(menu, "Block jane@example.com") || !slices.Contains(menu, "Mark as junk") {
+		t.Fatalf("own mail's menu %v", menu)
+	}
+
+	tt.CloseMenu()
+	click(t, tt, 0, "Launch plan")
+	click(t, tt, 0, "Block bob@example.com")
+
+	if !tt.HasText("Block bob@example.com?") {
+		t.Fatal("no alert naming the address")
+	}
+
+	click(t, tt, 0, "Block")
+	rs, _ := st.Rules()
+
+	if len(rs) != 1 || rs[0].Name != "Block bob@example.com" || rs[0].Query != "from:<bob@example.com>" || !rs[0].Enabled {
+		t.Fatalf("rules %+v", rs)
+	}
+
+	// Bob's two messages, not the lookalike's.
+	if got := subjectsShown(a); got != "Note to self,Lookalike,Newest,Oldest" {
+		t.Errorf("left in the Inbox: %s", got)
+	}
+
+	var junked []uint32
+	for _, x := range actionsOf(st, acc) {
+		if x.Op == "move" && x.Dest == "Junk" {
+			junked = append(junked, x.UIDs...)
+		}
+	}
+
+	if slices.Sort(junked); !slices.Equal(junked, []uint32{2, 4}) {
+		t.Errorf("moved to Junk: %v", junked)
+	}
+
+	// Mail the rule missed: its menu offers Unblock, which deletes the rule.
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 7, FromAddr: "bob@example.com", Subject: "Still here", Date: day.Add(3 * time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+
+	if err := tt.RightClick("Still here"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tt.ChooseMenuItem("Unblock bob@example.com"); err != nil {
+		t.Fatal(err)
+	}
+
+	tt.Frame()
+
+	if rs, _ := st.Rules(); len(rs) != 0 || !tt.HasText("Unblocked bob@example.com") {
+		t.Errorf("after unblock: %+v", rs)
+	}
+
+	if got := subjectsShown(a); got != "Still here,Note to self,Lookalike,Newest,Oldest" {
+		t.Errorf("unblocking moved mail: %s", got)
+	}
+}
+
+func TestBlockInPalette(t *testing.T) {
+	a, tt, _, _ := actionsApp(t)
+	click(t, tt, 0, "Newest")
+
+	var names []string
+	for _, c := range a.commands() {
+		names = append(names, c.name)
+	}
+
+	if !slices.Contains(names, "Block cy@example.com") {
+		t.Errorf("palette %v", names)
+	}
+}

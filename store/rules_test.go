@@ -96,6 +96,59 @@ func TestApplyRules(t *testing.T) {
 	}
 }
 
+func TestBlock(t *testing.T) {
+	s, _ := open(t)
+	acc, _ := imapInbox(t, s, 0)
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}, {Path: "Spam", Special: "junk", UIDValidity: 1}}))
+	r, err := s.Block(acc, "Spam@X.com", "Block spam@x.com")
+	must(t, err)
+
+	rs, _ := s.Rules()
+	if got, ok := Blocker(rs, acc, "spam@x.com"); !ok || got.ID != r.ID || !got.Enabled || got.Name != "Block spam@x.com" {
+		t.Fatalf("blocker %+v in %+v", got, rs)
+	}
+
+	if _, ok := Blocker(rs, acc+1, "spam@x.com"); ok {
+		t.Error("blocks the address for another account")
+	}
+
+	// Blocked again once the rule is off: the same rule, on again.
+	r.Enabled = false
+	must(t, s.SaveRule(&r))
+	again, err := s.Block(acc, "spam@x.com", "Block again")
+	must(t, err)
+
+	if rs, _ = s.Rules(); len(rs) != 1 || again.ID != r.ID || !rs[0].Enabled || rs[0].Name != "Block spam@x.com" {
+		t.Fatalf("blocked again: %+v", rs)
+	}
+
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{
+		{UID: 1, FromAddr: "spam@x.com", Subject: "Buy now", Date: time.Unix(1001, 0)},
+		{UID: 2, FromAddr: "joe.spam@x.com", Subject: "Hi", Date: time.Unix(1002, 0)},
+		{UID: 3, FromAddr: "spam@x.com.au", Subject: "G'day", Date: time.Unix(1003, 0)},
+		{UID: 4, FromName: "spam@x.com", FromAddr: "pal@y.com", Subject: "Named so", Date: time.Unix(1004, 0)},
+	}))
+	ms, _ := s.Messages(folderNamed(t, s, "INBOX").ID, 10)
+
+	// A rule of a newer version, whose op this one doesn't know, does nothing.
+	if _, _, err := s.ApplyRules(ms, []Rule{{Query: "from:pal", Actions: []RuleAction{{Op: "teleport"}}, Enabled: true}}); err != nil || len(actions(t, s, acc)) != 0 {
+		t.Fatalf("unknown op: %v %+v", err, actions(t, s, acc))
+	}
+
+	_, matched, err := s.ApplyRules(ms, rs)
+	must(t, err)
+
+	if as := actions(t, s, acc); matched != 1 || len(as) != 1 || as[0].Dest != "Spam" || !reflect.DeepEqual(as[0].UIDs, []uint32{1}) {
+		t.Errorf("matched %d, queued %+v", matched, as)
+	}
+
+	must(t, s.DeleteRule(r.ID))
+
+	if rs, _ = s.Rules(); len(rs) != 0 {
+		t.Errorf("unblocked: %+v", rs)
+	}
+}
+
 func TestSnooze(t *testing.T) {
 	s, _ := open(t)
 	acc, _ := imapInbox(t, s, 0)

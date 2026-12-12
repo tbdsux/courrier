@@ -33,7 +33,8 @@ show HTML mail in a sandbox (no scripts, no remote images unless you allow them)
 - **Safety**: a warning when a message fails its sender checks (DMARC, SPF,
   DKIM), a prompt before opening a link that shows one site but goes to
   another, and S/MIME signature checks. PGP and S/MIME mail is labeled as
-  signed or encrypted (courrier can't decrypt it yet).
+  signed or encrypted (courrier can't decrypt it yet). Block a sender in
+  one click: their mail goes to Junk, now and later.
 - **Rules, snooze and send later**: sort new mail automatically, snooze a
   message until a time you pick, schedule a send, templates and saved searches.
 - **Identities and signatures**: send as any of your addresses, each with its

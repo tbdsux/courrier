@@ -2,6 +2,8 @@ package store
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 
 	"courrier/mail"
 
@@ -71,6 +73,38 @@ func (s *Store) SaveRule(r *Rule) error {
 	r.ID = res.LastInsertID
 
 	return err
+}
+
+// BlockQuery is the query of the rule that blocks addr: that sender alone.
+func BlockQuery(addr string) string { return "from:<" + strings.ToLower(addr) + ">" }
+
+// Blocker is the rule of rules that sends account's mail from addr to Junk.
+func Blocker(rules []Rule, account int64, addr string) (Rule, bool) {
+	for _, r := range rules {
+		if r.AccountID == account && strings.EqualFold(r.Query, BlockQuery(addr)) && slices.Contains(r.Actions, RuleAction{Op: "junk"}) {
+			return r, true
+		}
+	}
+
+	return Rule{}, false
+}
+
+// Block sends account's mail from addr to Junk from now on: it enables
+// the rule that does, made under name when there is none.
+func (s *Store) Block(account int64, addr, name string) (Rule, error) {
+	rs, err := s.Rules()
+	if err != nil {
+		return Rule{}, err
+	}
+
+	r, ok := Blocker(rs, account, addr)
+	if !ok {
+		r = Rule{AccountID: account, Name: name, Query: BlockQuery(addr), Actions: []RuleAction{{Op: "junk"}}}
+	}
+
+	r.Enabled = true
+
+	return r, s.SaveRule(&r)
 }
 
 func (s *Store) DeleteRule(id int64) error {

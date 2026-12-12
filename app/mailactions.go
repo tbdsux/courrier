@@ -714,6 +714,10 @@ func (a *app) messageMenu(m *ui.Menu, row store.Message) {
 		a.junk(ms)
 	}
 
+	if len(ms) == 1 && a.blockable(row) && m.Item(a.blockLabel(row)).Chosen() {
+		a.toggleBlock(row)
+	}
+
 	m.Submenu(locales.ActionMoveTo(), func(sub *ui.Menu) { a.moveMenu(sub, ms) })
 	m.Submenu(locales.ActionSnooze(), func(sub *ui.Menu) { a.snoozeMenu(sub, ms) })
 

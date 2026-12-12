@@ -81,6 +81,8 @@ type app struct {
 	undo         *undoMove                                // a move just made, for its Undo toast
 	askExpunge   bool
 	expunging    []store.Message
+	askBlock     bool // the alert before blocking the sender of blocking
+	blocking     store.Message
 	movePick     bool // the Move to… picker
 	palette      bool // the command palette
 	paletteQuery string
@@ -197,6 +199,7 @@ func (a *app) view(c *ui.Context) {
 
 	a.folderDialogs(c)
 	a.moveDialogs(c)
+	a.blockDialog(c)
 	a.linkDialog(c)
 	a.paletteDialog(c)
 	laterDialog(c, &a.later, min(380, a.width-80))
