@@ -134,7 +134,14 @@ func (q Query) Criteria() *imap.SearchCriteria {
 // Matches reports whether h matches q as the cache's search would, in
 // memory: each word a prefix of a word of its field. Words without an
 // operator look in the header's fields and snippet, not the body.
+// from:<address> matches that sender alone, though search takes it as words.
 func (q Query) Matches(h Header) bool {
+	for _, w := range q.From {
+		if addr, ok := strings.CutPrefix(w, "<"); ok && strings.HasSuffix(addr, ">") && !strings.EqualFold(addr[:len(addr)-1], h.FromAddr) {
+			return false
+		}
+	}
+
 	for _, c := range []struct {
 		field string
 		ws    []string
