@@ -466,6 +466,8 @@
   "settingsBadgeOff": "Désactivée",
   "settingsBadgeUnread": "Non lus de la réception",
   "settingsCheckNow": "Vérifier maintenant",
+  "settingsDarkMail": "Mails HTML sombres",
+  "settingsDarkMailDesc": "Avec un thème sombre, inverse les couleurs des mails HTML au lieu de les afficher sur fond blanc. Les images gardent les leurs.",
   "settingsDefaultApp": "App de messagerie par défaut",
   "settingsDefaultAppDesc": "Les liens mailto: ouvrent un nouveau message.",
   "settingsDock": "Dock et barre des menus",

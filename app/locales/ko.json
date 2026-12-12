@@ -466,6 +466,8 @@
   "settingsBadgeOff": "끔",
   "settingsBadgeUnread": "받은 편지함의 읽지 않은 메일",
   "settingsCheckNow": "지금 확인",
+  "settingsDarkMail": "HTML 메일 어둡게",
+  "settingsDarkMailDesc": "어두운 테마에서 HTML 메일을 흰 배경에 표시하는 대신 색을 반전합니다. 이미지는 원래 색을 유지합니다.",
   "settingsDefaultApp": "기본 메일 앱",
   "settingsDefaultAppDesc": "mailto: 링크가 새 메시지를 엽니다.",
   "settingsDock": "Dock 및 메뉴 막대",

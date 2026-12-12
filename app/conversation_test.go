@@ -80,7 +80,7 @@ func TestConversationPage(t *testing.T) {
 		open: map[int64]bool{}, wasSeen: map[int64]bool{1: true, 2: true}, view: 1}
 	r.m = r.thread[2]
 	dark, _ := styled(ui.DarkTheme(), "System", 13)
-	page := r.conversationPage(pageTheme(dark, palette{}))
+	page := r.conversationPage(pageTheme(dark, palette{}, false))
 	for _, want := range []string{
 		`<details class="msg">`, // read, closed
 		`<details class="msg unread" open>`,
@@ -100,6 +100,31 @@ func TestConversationPage(t *testing.T) {
 
 	if strings.Contains(page, "x()") {
 		t.Error("the script stayed")
+	}
+}
+
+// Dark HTML mail inverts mail in a dark theme only, and leaves a mail
+// with its own dark styles to them.
+func TestPageThemeInvert(t *testing.T) {
+	dark, _ := styled(ui.DarkTheme(), "Dark", 13)
+	light, _ := styled(ui.LightTheme(), "Light", 13)
+	for _, c := range []struct {
+		th         *ui.Theme
+		invert     bool
+		white, inv bool
+	}{
+		{dark, false, true, false},
+		{dark, true, false, true},
+		{light, true, false, false},
+	} {
+		css := pageTheme(c.th, palette{}, c.invert)
+		if strings.Contains(css, ".html { background: #fff;") != c.white || strings.Contains(css, "filter: invert(1)") != c.inv {
+			t.Errorf("dark %v, invert %v: %s", c.th.Dark, c.invert, css)
+		}
+	}
+
+	if h := scopedHTML(`<style>@media (prefers-color-scheme: dark) { p { color: #eee } }</style><p>hi</p>`, "m1"); !strings.Contains(h, `class="html own-dark"`) {
+		t.Errorf("own dark styles not marked: %q", h)
 	}
 }
 
@@ -123,7 +148,7 @@ func TestAppearances(t *testing.T) {
 // The page shows Figtree, embedded, as the app does.
 func TestPageFont(t *testing.T) {
 	th, _ := styled(ui.LightTheme(), "Light", 13)
-	page := (&reader{}).conversationPage(pageTheme(th, palette{}))
+	page := (&reader{}).conversationPage(pageTheme(th, palette{}, false))
 	for _, want := range []string{`@font-face { font-family: "Figtree"; font-weight: 400; src: url(data:font/ttf;base64,`, `--font: "Figtree", -apple-system`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)

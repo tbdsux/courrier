@@ -122,6 +122,8 @@ dark themes too.
 - **HTML mail**: no scripts, forms or downloads; remote images blocked
   unless allowed in Settings or for that message. Each message stays in
   its own box, and what vouches for a sender is drawn outside the web view.
+  In a dark theme it sits on white, or with "Dark HTML mail" on, its
+  colors are inverted (images kept) unless it has its own dark styles.
 - **Motion**: brief and quiet. Hover fills fade in 120 ms (`hoverFade`);
   an opened message's header rises 6 px into place (`openFade`). With the
   system's reduce motion on, only the fades remain.

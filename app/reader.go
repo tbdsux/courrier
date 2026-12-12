@@ -279,7 +279,7 @@ func (a *app) messageBody(c *ui.Context, r *reader) {
 			}
 		}
 
-		theme := pageTheme(t, a.pal)
+		theme := pageTheme(t, a.pal, a.set.DarkMail)
 		if key := r.pageKey(theme); key != a.webShown {
 			a.webShown = key
 			a.web.SetBackgroundColor(fmt.Sprintf("#%02x%02x%02x", t.Background.R, t.Background.G, t.Background.B)) // no white flash as it loads

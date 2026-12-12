@@ -411,6 +411,8 @@
   "settingsBadgeOff": "Off",
   "settingsBadgeUnread": "Inbox unread",
   "settingsCheckNow": "Check now",
+  "settingsDarkMail": "Dark HTML mail",
+  "settingsDarkMailDesc": "In a dark theme, invert HTML mail's colors instead of showing it on white. Images keep theirs.",
   "settingsDefaultApp": "Default mail app",
   "settingsDefaultAppDesc": "mailto: links open a new message.",
   "settingsDock": "Dock and menu bar",

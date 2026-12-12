@@ -353,8 +353,9 @@ func (r *reader) pageKey(theme string) string {
 	return sb.String()
 }
 
-// pageTheme is the app's theme as the page's CSS variables.
-func pageTheme(t *ui.Theme, p palette) string {
+// pageTheme is the app's theme as the page's CSS variables, with HTML
+// mail inverted in a dark theme when invert is set.
+func pageTheme(t *ui.Theme, p palette, invert bool) string {
 	css := func(c ui.Color) string { return fmt.Sprintf("rgba(%d,%d,%d,%.3f)", c.R, c.G, c.B, float32(c.A)/255) }
 	scheme := map[bool]string{true: "dark", false: "light"}[t.Dark]
 	font := "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
@@ -362,9 +363,17 @@ func pageTheme(t *ui.Theme, p palette) string {
 		font = strconv.Quote(t.Font) + ", " + font
 	}
 
+	mail := ""
+	switch {
+	case t.Dark && invert:
+		mail = invertCSS
+	case t.Dark:
+		mail = darkCSS
+	}
+
 	return fmt.Sprintf(":root { color-scheme: %s; --bg: %s; --text: %s; --muted: %s; --border: %s; --accent: %s; --warn: %s; --hover: %s; --chip: %s; --size: %.0fpx; --font: %s; }",
 		scheme, css(t.Background), css(t.Text), css(t.TextMuted), css(t.Border), css(t.Accent), css(t.Warning), css(t.SurfaceHover), css(p.sidebar), t.FontSize+1, font) +
-		map[bool]string{true: darkCSS}[t.Dark]
+		mail
 }
 
 // pageFonts gives the page Figtree, which the system doesn't have: its
@@ -386,6 +395,24 @@ var pageFonts = sync.OnceValue(func() string {
 const darkCSS = `
 .html { background: #fff; color: #202124; border-radius: 8px; padding: 12px 14px; }
 .html a { color: #1a73e8; }
+`
+
+// invertCSS makes HTML mail, made for white, dark on screen: its
+// lightness inverted, hues kept, and images and background images turned
+// back. A mail with its own dark styles shows them instead when the web
+// view is dark, which follows the system, not the app.
+const invertCSS = `
+.html { color: #202124; }
+.html a { color: #1a73e8; }
+@media screen {
+.html { filter: invert(1) hue-rotate(180deg); }
+.html :is(img, video, [background], [style*="url(" i]) { filter: invert(1) hue-rotate(180deg); }
+.html :is([background], [style*="url(" i]) :is(img, video) { filter: none; }
+}
+@media screen and (prefers-color-scheme: dark) {
+.html.own-dark { color: inherit; filter: none; }
+.html.own-dark :is(img, video, [background], [style*="url(" i]) { filter: none; }
+}
 `
 
 const pageCSS = `
@@ -540,6 +567,9 @@ func cssURL(css string, i int) (n int, ok bool) {
 	return 0, false
 }
 
+// ownDark matches a style sheet with styles for a dark appearance.
+var ownDark = regexp.MustCompile(`(?i)prefers-color-scheme\s*:\s*dark`)
+
 // scopedHTML is a message's HTML for a page of several: its body's
 // content in a box it can't draw outside of, and its styles kept to the
 // element whose id is scope. Styles that could leave it are dropped.
@@ -584,7 +614,9 @@ func scopedHTML(src, scope string) string {
 	}
 	walk(doc)
 
-	if sheet := strings.ReplaceAll(css.String(), "</", "<\\/"); sheet != "" && cssSealed(sheet) {
+	sheet := strings.ReplaceAll(css.String(), "</", "<\\/")
+	kept := sheet != "" && cssSealed(sheet)
+	if kept {
 		fmt.Fprintf(&out, "<style>@scope (#%s) {%s}</style>", scope, sheet)
 	}
 
@@ -599,9 +631,14 @@ func scopedHTML(src, scope string) string {
 		}
 	}
 
+	class := "html"
+	if kept && ownDark.MatchString(sheet) {
+		class += " own-dark"
+	}
+
 	// The outer box has no id or style of the message's, so nothing in the
 	// message can undo its containment.
-	fmt.Fprintf(&out, `<div class="mail"><div id="%s" class="html" style="%s">`, scope, html.EscapeString(style))
+	fmt.Fprintf(&out, `<div class="mail"><div id="%s" class="%s" style="%s">`, scope, class, html.EscapeString(style))
 
 	for k := body.FirstChild; k != nil; k = k.NextSibling {
 		xhtml.Render(&out, k)
