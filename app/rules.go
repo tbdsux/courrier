@@ -339,9 +339,10 @@ func (a *app) newMail(account int64, news []courrier.NewMail) []store.Message {
 	return ms
 }
 
-// sortNew runs the rules on new mail, and returns what is to notify.
+// sortNew runs the rules on new mail, muted conversations first, and
+// returns what is to notify.
 func (a *app) sortNew(ms []store.Message) []store.Message {
-	if len(ms) == 0 || len(a.rules) == 0 {
+	if len(ms) == 0 {
 		return ms
 	}
 
