@@ -283,6 +283,7 @@
   "notePGPSigned": "Signed with PGP. Courrier can't check PGP signatures yet.",
   "noteSMIMEBad": "Don't trust this message's S/MIME signature: {problem}.",
   "noteSMIMEGood": "Signed by {signer} (S/MIME). The signature checks out.",
+  "noteTrackers": "{count, plural, one {Blocked # tracker that tells the sender when you open this.} other {Blocked # trackers that tell the sender when you open this.}}",
   "noteWhoItSays": "who it says",
   "notifyNewMessages": "{count, plural, one {# new message} other {# new messages}}",
   "notifySendersAndOthers": "{senders} and others",

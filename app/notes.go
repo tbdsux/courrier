@@ -50,6 +50,10 @@ func notes(m store.Message, b courrier.Body) []note {
 		out = append(out, note{text: locales.NoteNoReply()})
 	}
 
+	if b.Trackers > 0 {
+		out = append(out, note{text: locales.NoteTrackers(b.Trackers)})
+	}
+
 	return out
 }
 

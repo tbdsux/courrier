@@ -2884,6 +2884,16 @@ func (msgs Messages) NoteSMIMEGood(signer string) string {
 	return Catalog.Format(msgs.locale, "noteSMIMEGood", map[string]any{"signer": signer})
 }
 
+// NoteTrackers says "{count, plural, one {Blocked # tracker that tells the sender when you open this.} other {Blocked # trackers that tell…"
+// in the language the app shows.
+func NoteTrackers(count int) string { return In(i18n.Locale()).NoteTrackers(count) }
+
+// NoteTrackers says "{count, plural, one {Blocked # tracker that tells the sender when you open this.} other {Blocked # trackers that tell…"
+// in the language of msgs.
+func (msgs Messages) NoteTrackers(count int) string {
+	return Catalog.Format(msgs.locale, "noteTrackers", map[string]any{"count": count})
+}
+
 // NoteWhoItSays says "who it says"
 // in the language the app shows.
 func NoteWhoItSays() string { return In(i18n.Locale()).NoteWhoItSays() }

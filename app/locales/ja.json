@@ -283,6 +283,7 @@
   "notePGPSigned": "PGPで署名されています。CourrierはまだPGP署名を検証できません。",
   "noteSMIMEBad": "このメッセージのS/MIME署名は信頼しないでください: {problem}。",
   "noteSMIMEGood": "{signer}による署名（S/MIME）。署名は有効です。",
+  "noteTrackers": "{count, plural, other {開封を差出人に知らせるトラッカーを#件ブロックしました。}}",
   "noteWhoItSays": "名乗っている差出人",
   "notifyNewMessages": "{count, plural, other {#件の新着メッセージ}}",
   "notifySendersAndOthers": "{senders}ほか",

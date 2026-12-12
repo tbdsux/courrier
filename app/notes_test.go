@@ -157,6 +157,13 @@ func TestAuthNote(t *testing.T) {
 	}
 }
 
+func TestTrackersNote(t *testing.T) {
+	ns := notes(store.Message{ID: 1}, courrier.Body{Meta: courrier.Meta{Trackers: 2}})
+	if len(ns) != 1 || ns[0].warn || ns[0].trust || ns[0].text != "Blocked 2 trackers that tell the sender when you open this." {
+		t.Errorf("notes %+v", ns)
+	}
+}
+
 func TestSignatureNote(t *testing.T) {
 	for _, c := range []struct {
 		s    courrier.Security
