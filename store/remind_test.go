@@ -1,0 +1,81 @@
+package store
+
+import (
+	"testing"
+	"time"
+
+	"courrier/mail"
+)
+
+func TestFollowUp(t *testing.T) {
+	from := func(uid uint32, id, addr string, date int64, refs ...string) mail.Header {
+		return mail.Header{UID: uid, MessageID: id, FromAddr: addr, Subject: "Plan", Refs: refs, Date: time.Unix(date, 0), Flags: mail.Flags{Seen: true}}
+	}
+
+	for _, tc := range []struct {
+		name  string
+		later []mail.Header // in the Inbox, besides the message mine answers
+		nudge bool
+	}{
+		{"no reply", nil, true},
+		{"a reply", []mail.Header{from(2, "r@x", "Bob@Example.com", 2000, "b@x", "s@x")}, false},
+		{"only mine since", []mail.Header{from(2, "r@x", "A@example.com", 2000, "s@x"), from(3, "q@x", "me@alias.example", 3000, "s@x")}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := open(t)
+			acc := account(t, s)
+			must(t, s.SetIdentities(acc, []Identity{{Name: "Me", Email: "me@alias.example"}}))
+			must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}, {Path: "Sent", Special: "sent", UIDValidity: 1}}))
+			must(t, s.AddHeaders(acc, "INBOX", append([]mail.Header{from(1, "b@x", "bob@example.com", 500)}, tc.later...)))
+			must(t, s.AddHeaders(acc, "Sent", []mail.Header{from(1, "s@x", "a@example.com", 1000, "b@x")}))
+			sent, err := s.Messages(folderNamed(t, s, "Sent").ID, 10)
+			must(t, err)
+			must(t, s.Remind(sent[0], time.Now().Add(-time.Minute)))
+
+			rs, err := s.Reminders()
+			must(t, err)
+
+			if len(rs) != 1 || rs[0].MessageID != "s@x" {
+				t.Fatalf("reminders %+v", rs)
+			}
+
+			m, nudge, err := s.FollowUp(rs[0])
+			must(t, err)
+
+			if nudge != tc.nudge || m.ID != sent[0].ID || m.Flagged != tc.nudge {
+				t.Errorf("nudge %v, message %+v", nudge, m)
+			}
+
+			if as := actions(t, s, acc); tc.nudge != (len(as) == 1 && as[0].Op == "flag" && as[0].Path == "Sent") {
+				t.Errorf("queued %+v", as)
+			}
+
+			if rs, _ := s.Reminders(); len(rs) != 0 {
+				t.Errorf("still pending %+v", rs)
+			}
+		})
+	}
+}
+
+func TestFollowUpWaitsForTheMessage(t *testing.T) {
+	s, _ := open(t)
+	acc := account(t, s)
+	r := Reminder{AccountID: acc, MessageID: "gone@x", Due: time.Now().Add(-time.Minute)}
+	must(t, s.Remind(Message{AccountID: acc, Header: mail.Header{MessageID: r.MessageID}}, r.Due))
+
+	if _, nudge, err := s.FollowUp(r); err != nil || nudge {
+		t.Fatalf("nudged %v, %v", nudge, err)
+	}
+
+	if rs, _ := s.Reminders(); len(rs) != 1 {
+		t.Errorf("not cached yet, dropped: %+v", rs)
+	}
+
+	r.Due = time.Now().Add(-lostAfter - time.Minute)
+	must(t, s.Remind(Message{AccountID: acc, Header: mail.Header{MessageID: r.MessageID}}, r.Due))
+	must(t, func() error { _, _, err := s.FollowUp(r); return err }())
+
+	if rs, _ := s.Reminders(); len(rs) != 0 {
+		t.Errorf("lost long ago, kept: %+v", rs)
+	}
+}
