@@ -423,8 +423,7 @@ func (a *app) saveMessage(m store.Message, title, name string, part func(raw []b
 		return
 	}
 
-	s := a.syncer(m.AccountID)
-	st, update, saveFile := a.st, a.update, a.saveFile
+	fetch, update, saveFile := a.rawFetcher(m), a.update, a.saveFile
 	report := func(msg string) { update(func() { a.toast = msg }) }
 	go func() {
 		path, err := saveFile(title, name)
@@ -453,12 +452,21 @@ func (a *app) saveMessage(m store.Message, title, name string, part func(raw []b
 				report(locales.ToastSaved(filepath.Base(path)))
 			}
 		}
-		if raw, err := st.Raw(m.ID); err == nil {
-			write(raw, nil)
-		} else if s == nil {
-			write(nil, errors.New(locales.ErrNotConnected()))
-		} else {
-			s.Raw(m.Path, m.UID, write)
-		}
+		fetch(write)
 	}()
+}
+
+// rawFetcher returns how to get m whole, off the UI thread: from the cache
+// when it keeps it whole, else from the server.
+func (a *app) rawFetcher(m store.Message) func(done func(raw []byte, err error)) {
+	st, s := a.st, a.syncer(m.AccountID)
+	return func(done func(raw []byte, err error)) {
+		if raw, err := st.Raw(m.ID); err == nil {
+			done(raw, nil)
+		} else if s == nil {
+			done(nil, errors.New(locales.ErrNotConnected()))
+		} else {
+			s.Raw(m.Path, m.UID, done)
+		}
+	}
 }
