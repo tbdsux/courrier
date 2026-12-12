@@ -24,6 +24,7 @@ type Meta struct {
 	Invite      *Invite   `json:",omitempty"` // the event of its calendar part
 	Auth        Auth      `json:",omitzero"`
 	Mislinks    []Mislink `json:",omitempty"` // links of its HTML that show another site than they go to
+	Trackers    int       `json:",omitempty"` // images of its HTML that tell the sender it was opened
 	Security    Security  `json:",omitzero"`
 	NoReply     bool      `json:",omitempty"` // its Reply-To, else its sender, takes no replies
 }

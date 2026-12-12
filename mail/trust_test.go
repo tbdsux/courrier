@@ -87,3 +87,42 @@ func TestMislinks(t *testing.T) {
 		}
 	}
 }
+
+func TestTrackers(t *testing.T) {
+	for _, tc := range []struct {
+		name, html string
+		want       int
+	}{
+		{"pixel by attribute", `<img src="https://t.example.com/p.gif" width="1" height="1">`, 1},
+		{"zero wide", `<IMG SRC="http://t.example.com/p" WIDTH=0>`, 1},
+		{"pixel by style", `<img src="https://u1.ct.example.net/x" style="height:1px !important; width: 1px">`, 1},
+		{"display none", `<img src="https://t.example.com/a.png" style="display:none">`, 1},
+		{"visibility hidden", `<img src="https://t.example.com/a.png" style="border:0;visibility: hidden">`, 1},
+		{"hidden attribute", `<img hidden src="https://t.example.com/a.png">`, 1},
+		{"mailchimp", `<img src="https://example.us1.list-manage.com/track/open.php?u=1&id=2">`, 1},
+		{"sendgrid", `<img src="https://links.shop.example/wf/open?upn=abc">`, 1},
+		{"mailgun", `<img src="http://email.mg.example.com/o/eJwNy">`, 1},
+		{"superhuman", `<img src="https://r.superhuman.com/abc.gif" alt=" ">`, 1},
+		{"several", `<p>Hi</p><img src="https://t.yesware.com/t/1"/><img src="https://mailtrack.io/trace/mail/2.png">`, 2},
+		{"normal image", `<img src="https://cdn.example.com/logo.png" width="120" height="40">`, 0},
+		{"percent wide", `<img src="https://cdn.example.com/banner.png" width="100%">`, 0},
+		{"min height", `<img src="https://cdn.example.com/banner.png" style="min-height:1px;line-height:0">`, 0},
+		{"data spacer", `<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="1" height="1">`, 0},
+		{"cid spacer", `<img src="cid:spacer" width="1" height="1">`, 0},
+		{"gmail proxy", `<img src="https://ci3.googleusercontent.com/proxy/abc#https://example.us1.list-manage.com/track/open.php">`, 0},
+		{"mailgun path elsewhere", `<img src="https://cdn.example.com/o/logo.png">`, 0},
+		{"not an image", `<iframe src="https://t.example.com/p" width="1"></iframe>`, 0},
+	} {
+		if got := trackers(tc.html); got != tc.want {
+			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)
+		}
+	}
+
+	// Parse keeps the count, after its cid: images became data: URLs.
+	raw := "Content-Type: multipart/related; boundary=b\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n" +
+		`<img src="cid:s" width="1" height="1"><img src="https://t.example.com/o.gif" width="1" height="1">` +
+		"\r\n--b\r\nContent-Type: image/gif\r\nContent-ID: <s>\r\nContent-Transfer-Encoding: base64\r\n\r\nR0lGODlhAQABAAAAACw=\r\n--b--\r\n"
+	if _, b, err := Parse([]byte(raw)); err != nil || b.Trackers != 1 {
+		t.Errorf("trackers %d, err %v", b.Trackers, err)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -258,4 +259,101 @@ func site(host string) string {
 	}
 
 	return host
+}
+
+// trackerURLs are images known only to tell the sender a message was
+// opened: a host it ends with ("" for any, a prefix when it ends in ".")
+// and a path it starts with. An image proxy, as Gmail's, is none.
+var trackerURLs = []struct{ host, path string }{
+	{"list-manage.com", "/track/open"}, // Mailchimp
+	{"", "/wf/open"},                   // SendGrid, on any domain the sender brands
+	{"email.", "/o/"},                  // Mailgun's tracking domain
+	{"r.superhuman.com", "/"},
+	{"t.yesware.com", "/"},
+	{"mailtrack.io", "/trace/"},
+}
+
+// IsTracker tells whether an element, by its tag and attributes, is a
+// remote image that tells the sender a message was opened: one 0 or 1
+// pixel wide or high, hidden, or from a known tracker.
+func IsTracker(tag string, attrs []html.Attribute) bool {
+	if tag != "img" {
+		return false
+	}
+
+	src, unseen := "", false
+	for _, at := range attrs {
+		switch strings.ToLower(at.Key) {
+		case "src":
+			src = at.Val
+		case "width", "height":
+			unseen = unseen || tinySize(at.Val)
+		case "hidden":
+			unseen = true
+		case "style":
+			unseen = unseen || hiddenStyle(at.Val)
+		}
+	}
+
+	host := browserHost(src)
+	if host == "" { // cid: and data: images come with the message
+		return false
+	}
+
+	if unseen {
+		return true
+	}
+
+	u, err := url.Parse(strings.TrimSpace(src))
+	if err != nil {
+		return false
+	}
+
+	return slices.ContainsFunc(trackerURLs, func(t struct{ host, path string }) bool {
+		onHost := t.host == "" || host == t.host || strings.HasSuffix(host, "."+t.host) ||
+			strings.HasSuffix(t.host, ".") && strings.HasPrefix(host, t.host)
+
+		return onHost && strings.HasPrefix(u.Path, t.path)
+	})
+}
+
+// tinySize tells a CSS or HTML length of at most one pixel: "0", "1px".
+func tinySize(v string) bool {
+	v = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(v)), "px"))
+	n, err := strconv.ParseFloat(v, 64)
+
+	return err == nil && n <= 1
+}
+
+// hiddenStyle tells an inline style that hides an element or makes it a
+// pixel at most.
+func hiddenStyle(style string) bool {
+	for _, d := range strings.Split(style, ";") {
+		prop, val, _ := strings.Cut(d, ":")
+		prop = strings.ToLower(strings.TrimSpace(prop))
+		val = strings.ToLower(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(val), "!important")))
+		if prop == "display" && val == "none" || prop == "visibility" && val == "hidden" ||
+			slices.Contains([]string{"width", "height", "max-width", "max-height"}, prop) && tinySize(val) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// trackers counts the images of HTML that tell the sender it was opened.
+func trackers(src string) int {
+	n := 0
+	z := html.NewTokenizer(strings.NewReader(src))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return n
+
+		case html.StartTagToken, html.SelfClosingTagToken:
+			if t := z.Token(); IsTracker(t.Data, t.Attr) {
+				n++
+			}
+		}
+	}
 }
