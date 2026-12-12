@@ -112,10 +112,13 @@ from the message itself (`cid:`/`data:`) unless you choose to load remote
 images.
 
 Opening a message also reads its header for List-Unsubscribe and the
-topmost Authentication-Results, its calendar part for an invite, and the
-links of its HTML whose text shows another site than they go to. Signed
-and encrypted mail is fetched whole: an S/MIME signature covers the raw
-parts, and is checked against the system's authorities and the sender's
+topmost Authentication-Results, its calendar part for an invite, the
+links of its HTML whose text shows another site than they go to, and its
+tracking images: remote images 0 or 1 pixel wide or high, hidden, or from a
+known open tracker (`IsTracker` in `mail/trust.go`). The page leaves those
+out even when remote images load, so loading them doesn't report the open.
+Signed and encrypted mail is fetched whole: an S/MIME signature covers the
+raw parts, and is checked against the system's authorities and the sender's
 address. What they find shows as notes above the message (`app/notes.go`):
 the sender checks in native UI, outside the web view, where a message's HTML
 can't hide or imitate them. A mailing list's unsubscribe shows as a banner

@@ -155,3 +155,10 @@ func TestPageFont(t *testing.T) {
 		}
 	}
 }
+
+func TestScopedHTMLDropsTrackers(t *testing.T) {
+	h := scopedHTML(`<p>hi</p><img src="https://t.example.com/o.gif" width="1" height="1"><img src="https://cdn.example.com/logo.png" width="80">`, "m1")
+	if strings.Contains(h, "t.example.com") || !strings.Contains(h, "cdn.example.com/logo.png") {
+		t.Errorf("trackers not dropped, or images with them: %q", h)
+	}
+}
