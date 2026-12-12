@@ -22,8 +22,8 @@ CREATE TABLE IF NOT EXISTS rules (
 )`
 
 // RuleAction is one thing a rule does: "move" (to Folder, a path of the
-// message's account), "archive", "delete", "read", "flag" or "quiet" (no
-// notification).
+// message's account), "archive", "delete", "junk", "read", "flag" or
+// "quiet" (no notification). A rule skips an op it doesn't know.
 type RuleAction struct {
 	Op     string `json:"op"`
 	Folder string `json:"folder,omitempty"`
@@ -91,7 +91,7 @@ func (s *Store) SetRuleOrder(ids []int64) error {
 
 // ApplyRules runs the enabled rules, in order, on ms: each that matches a
 // message does its actions, through the action queue, and one that moves
-// it (move, archive, delete) is its last. It returns the messages no rule
+// it (move, archive, delete, junk) is its last. It returns the messages no rule
 // kept quiet, as they are after the rules, and how many any rule matched.
 func (s *Store) ApplyRules(ms []Message, rules []Rule) (notify []Message, matched int, err error) {
 	type dest struct {
@@ -125,8 +125,8 @@ func (s *Store) ApplyRules(ms []Message, rules []Rule) (notify []Message, matche
 					flag, m.Flagged = append(flag, m.ID), true
 				case "quiet":
 					quiet = true
-				case "archive", "delete":
-					to = &dest{0, map[string]string{"archive": "archive", "delete": "trash"}[a.Op]}
+				case "archive", "delete", "junk":
+					to = &dest{0, map[string]string{"archive": "archive", "delete": "trash", "junk": "junk"}[a.Op]}
 
 				case "move":
 					rows, err := s.db.Query(ctx, "SELECT id FROM folders WHERE account_id = ? AND path = ? AND noselect = 0", m.AccountID, a.Folder)

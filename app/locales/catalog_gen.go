@@ -3488,6 +3488,16 @@ func (msgs Messages) RuleDoesFlag() string {
 	return Catalog.Format(msgs.locale, "ruleDoesFlag", nil)
 }
 
+// RuleDoesJunk says "move to Junk"
+// in the language the app shows.
+func RuleDoesJunk() string { return In(i18n.Locale()).RuleDoesJunk() }
+
+// RuleDoesJunk says "move to Junk"
+// in the language of msgs.
+func (msgs Messages) RuleDoesJunk() string {
+	return Catalog.Format(msgs.locale, "ruleDoesJunk", nil)
+}
+
 // RuleDoesMove says "move to {folder}"
 // in the language the app shows.
 func RuleDoesMove(folder string) string { return In(i18n.Locale()).RuleDoesMove(folder) }
@@ -3616,6 +3626,16 @@ func RuleMoveToFolder() string { return In(i18n.Locale()).RuleMoveToFolder() }
 // in the language of msgs.
 func (msgs Messages) RuleMoveToFolder() string {
 	return Catalog.Format(msgs.locale, "ruleMoveToFolder", nil)
+}
+
+// RuleMoveToJunk says "Move to Junk"
+// in the language the app shows.
+func RuleMoveToJunk() string { return In(i18n.Locale()).RuleMoveToJunk() }
+
+// RuleMoveToJunk says "Move to Junk"
+// in the language of msgs.
+func (msgs Messages) RuleMoveToJunk() string {
+	return Catalog.Format(msgs.locale, "ruleMoveToJunk", nil)
 }
 
 // RuleMoveUp says "Move up"
