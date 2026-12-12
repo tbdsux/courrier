@@ -411,6 +411,8 @@
   "settingsBadgeOff": "オフ",
   "settingsBadgeUnread": "受信の未開封数",
   "settingsCheckNow": "今すぐ確認",
+  "settingsDarkMail": "HTMLメールをダークに",
+  "settingsDarkMailDesc": "ダークテーマでは、HTMLメールを白背景で表示する代わりに色を反転します。画像の色はそのままです。",
   "settingsDefaultApp": "デフォルトのメールアプリ",
   "settingsDefaultAppDesc": "mailto:リンクで新規メッセージが開きます。",
   "settingsDock": "Dockとメニューバー",

@@ -4172,6 +4172,26 @@ func (msgs Messages) SettingsCheckNow() string {
 	return Catalog.Format(msgs.locale, "settingsCheckNow", nil)
 }
 
+// SettingsDarkMail says "Dark HTML mail"
+// in the language the app shows.
+func SettingsDarkMail() string { return In(i18n.Locale()).SettingsDarkMail() }
+
+// SettingsDarkMail says "Dark HTML mail"
+// in the language of msgs.
+func (msgs Messages) SettingsDarkMail() string {
+	return Catalog.Format(msgs.locale, "settingsDarkMail", nil)
+}
+
+// SettingsDarkMailDesc says "In a dark theme, invert HTML mail's colors instead of showing it on white. Images keep theirs."
+// in the language the app shows.
+func SettingsDarkMailDesc() string { return In(i18n.Locale()).SettingsDarkMailDesc() }
+
+// SettingsDarkMailDesc says "In a dark theme, invert HTML mail's colors instead of showing it on white. Images keep theirs."
+// in the language of msgs.
+func (msgs Messages) SettingsDarkMailDesc() string {
+	return Catalog.Format(msgs.locale, "settingsDarkMailDesc", nil)
+}
+
 // SettingsDefaultApp says "Default mail app"
 // in the language the app shows.
 func SettingsDefaultApp() string { return In(i18n.Locale()).SettingsDefaultApp() }

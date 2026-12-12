@@ -411,6 +411,8 @@
   "settingsBadgeOff": "关闭",
   "settingsBadgeUnread": "收件箱未读数",
   "settingsCheckNow": "立即检查",
+  "settingsDarkMail": "深色 HTML 邮件",
+  "settingsDarkMailDesc": "在深色主题下，反转 HTML 邮件的颜色，而不是在白色背景上显示。图片保留原有颜色。",
   "settingsDefaultApp": "默认邮件应用",
   "settingsDefaultAppDesc": "mailto: 链接会打开一封新邮件。",
   "settingsDock": "程序坞与菜单栏",

@@ -18,6 +18,7 @@ type settings struct {
 	View              string  // the message list's, one of views
 	Appearance        string  // one of appearances
 	HTMLFirst         bool    // messages open as HTML when they have it
+	DarkMail          bool    // HTML mail is inverted in a dark theme, not shown on white
 	RemoteImages      bool    // load remote images in every message
 	ShowHeaders       bool    // messages open with every header field shown
 	Sound             bool    // new-mail notifications play a sound
@@ -123,6 +124,8 @@ func (a *app) settingsView(c *ui.Context) {
 			a.card(c, "read", locales.SettingsReading(), func() {
 				ui.Field(c, locales.SettingsOpenAs(), func() { segmented(c, &view, locales.SettingsOpenAsText(), locales.SettingsOpenAsHTML()) }).
 					Description(locales.SettingsOpenAsDesc())
+				ui.Field(c, locales.SettingsDarkMail(), func() { ui.Switch(c, &s.DarkMail) }).
+					Description(locales.SettingsDarkMailDesc())
 				ui.Field(c, locales.SettingsRemoteImages(), func() { ui.Switch(c, &s.RemoteImages) }).
 					Description(locales.SettingsRemoteImagesDesc())
 				ui.Field(c, locales.SettingsAllHeaders(), func() { ui.Switch(c, &s.ShowHeaders) }).
