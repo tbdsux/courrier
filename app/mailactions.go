@@ -717,6 +717,10 @@ func (a *app) messageMenu(m *ui.Menu, row store.Message) {
 	m.Submenu(locales.ActionMoveTo(), func(sub *ui.Menu) { a.moveMenu(sub, ms) })
 	m.Submenu(locales.ActionSnooze(), func(sub *ui.Menu) { a.snoozeMenu(sub, ms) })
 
+	if len(ms) == 1 && a.sentByMe(row) {
+		m.Submenu(locales.ActionRemind(), func(sub *ui.Menu) { a.remindMenu(sub, row) })
+	}
+
 	if len(ms) == 1 && m.Item(locales.ActionSaveEML()).Chosen() {
 		a.saveEML(row)
 	}
@@ -769,6 +773,10 @@ func (a *app) actionButtons(c *ui.Context) {
 
 	buttonMenu(c, iconButton(c, moveIcon, locales.ActionMove(), locales.ActionMoveTip()), func(m *ui.Menu) { a.moveMenu(m, ms) })
 	buttonMenu(c, iconButton(c, clockIcon, locales.ActionSnooze(), locales.ActionSnoozeTip()), func(m *ui.Menu) { a.snoozeMenu(m, ms) })
+
+	if len(ms) == 1 && a.sentByMe(ms[0]) {
+		buttonMenu(c, iconButton(c, remindIcon, locales.ActionRemind(), locales.ActionRemind()), func(m *ui.Menu) { a.remindMenu(m, ms[0]) })
+	}
 }
 
 // manyChosen is the message pane while several rows are chosen.

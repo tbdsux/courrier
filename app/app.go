@@ -61,6 +61,7 @@ type app struct {
 	msgRow       int                 // the row the keys move from
 	chosen       ui.Selection[int64] // the rows chosen, by message ID
 	pivot        int64               // the row Shift-click chooses from
+	reminders    []store.Reminder    // pending, soonest first
 	cur          *reader
 	allHeaders   bool // the message view shows every header field
 	loadingMore  bool
@@ -126,6 +127,7 @@ func newApp(st *store.Store, update func(func())) *app {
 	a := &app{st: st, update: update, check: courrier.Check, signIn: courrier.SignIn, sidebarW: 230, treePct: 88, listW: 340, replyPct: 45, limit: pageSize, msgRow: -1, unifiedOpen: true,
 		opens: map[int64]*bool{}, groupOpens: map[int64]*bool{}, groupPick: map[int64]*string{}, noOlder: map[int64]bool{}, syncers: map[int64]*accountSync{}, composes: map[int64]*compose{}, notifyOns: map[int64]*bool{}}
 	a.reload()
+	a.loadReminders()
 	a.loadSettings()
 	a.loadLayout()
 	a.reloadMail()

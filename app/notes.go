@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"courrier/app/locales"
 	courrier "courrier/mail"
@@ -156,6 +157,28 @@ func (a *app) trustNotes(c *ui.Context, r *reader) {
 			}
 		})
 	})
+}
+
+// reminderNote says when my message in r's conversation comes back if no
+// one replies, and offers to cancel that.
+func (a *app) reminderNote(c *ui.Context, r *reader) {
+	for _, m := range slices.Backward(r.thread) {
+		due, ok := a.reminder(m)
+		if !ok {
+			continue
+		}
+
+		t := c.Theme()
+		ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 24).Background(t.Accent.Alpha(0.12)).Children(func() {
+			ui.Text(c, locales.NoteRemind(laterLabel(due, time.Now()))).Wrap().Grow(1).Shrink(1)
+
+			if ui.Button(c, locales.RemindCancel()).Clicked() {
+				a.cancelReminder(m)
+			}
+		})
+
+		return
+	}
 }
 
 // pageNotes writes m's notes for the conversation's page, but for the

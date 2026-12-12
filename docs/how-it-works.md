@@ -76,6 +76,13 @@ ordinary queued actions. Snooze moves a message to a "Snoozed" folder on the
 server and keeps the wake time locally; when it's due, the message moves
 back to where it was, unread.
 
+A reminder ("Remind me if no reply") keeps a sent message's Message-ID
+and due time locally. When it's due, and the account has synced since
+courrier last connected, the cache is checked for a later message in the
+conversation from an address that isn't one of yours. If there is none,
+the message is flagged with the usual queued action and a notification
+says so.
+
 ## Storage and secrets
 
 - The database is `courrier.db` in the app's user-data folder
@@ -101,6 +108,7 @@ One SQLite file, `courrier.db`; each `store/*.go` file creates its own tables.
 | `drafts`, `draft_files`, `outbox` | mail being written and waiting to send |
 | `contacts` | addresses for suggestions in To / Cc |
 | `rules`, `snoozes` | mail rules and snoozed messages' wake times |
+| `reminders` | sent messages to bring back if no one replies |
 | `pop3_seen` | UIDLs already downloaded, per POP3 account |
 | `prefs` | settings and window layout |
 

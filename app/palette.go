@@ -44,6 +44,15 @@ func (a *app) commands() []command {
 
 	cs = append(cs, command{locales.PaletteActions(), locales.PaletteCheckMail(), "", "⇧⌘N", refreshIcon, a.checkAll})
 
+	if ms := a.targets(); len(ms) == 1 && a.sentByMe(ms[0]) {
+		m := ms[0]
+		cs = append(cs, command{locales.PaletteActions(), locales.ActionRemind(), "", "", remindIcon, func() { a.askRemind(m) }})
+
+		if _, ok := a.reminder(m); ok {
+			cs = append(cs, command{locales.PaletteActions(), locales.RemindCancel(), "", "", remindIcon, func() { a.cancelReminder(m) }})
+		}
+	}
+
 	if len(a.accounts) > 0 {
 		goTo := func(name, sub string, icon *ui.SVG, sel string) {
 			cs = append(cs, command{locales.PaletteMailboxes(), name, sub, "", icon, func() { a.sel = sel }})
