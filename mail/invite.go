@@ -30,7 +30,8 @@ type Invite struct {
 	Attendees     []string `json:",omitempty"` // addresses, as written
 }
 
-// parseInvite reads the first event of an iCalendar file, nil when it has none.
+// parseInvite reads the event of an iCalendar file, nil when it has none:
+// the first, or a recurring one's series before an occurrence it lists.
 func parseInvite(data []byte) *Invite {
 	// A lone CR ends a line too, and a value holds no other control
 	// character: a reply repeats what the invite says.
@@ -43,13 +44,13 @@ func parseInvite(data []byte) *Invite {
 		return r
 	}, s)
 
-	var inv Invite
-	found, depth := false, 0 // depth: inside the event, and its alarms
+	var evs []Invite
+	method, depth := "", 0 // depth: inside an event, and its alarms
 	for _, line := range strings.Split(s, "\n") {
 		name, params, value := icsLine(line)
 		switch {
-		case name == "BEGIN" && strings.EqualFold(value, "VEVENT") && !found:
-			found, depth = true, 1
+		case name == "BEGIN" && strings.EqualFold(value, "VEVENT") && depth == 0:
+			evs, depth = append(evs, Invite{}), 1
 			continue
 		case depth > 0 && name == "BEGIN":
 			depth++
@@ -59,14 +60,15 @@ func parseInvite(data []byte) *Invite {
 			continue
 		}
 
-		if name == "METHOD" && !found {
-			inv.Method = strings.ToUpper(value)
+		if name == "METHOD" && depth == 0 {
+			method = strings.ToUpper(value)
 		}
 
 		if depth != 1 {
 			continue
 		}
 
+		inv := &evs[len(evs)-1]
 		switch name {
 		case "SUMMARY":
 			inv.Summary = icsText(value)
@@ -97,9 +99,12 @@ func parseInvite(data []byte) *Invite {
 		}
 	}
 
-	if !found {
+	if len(evs) == 0 {
 		return nil
 	}
+
+	inv := evs[max(0, slices.IndexFunc(evs, func(e Invite) bool { return e.RecurrenceID == "" }))]
+	inv.Method = method
 
 	return &inv
 }

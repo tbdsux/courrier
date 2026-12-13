@@ -185,3 +185,14 @@ func TestParseInviteQuotedParams(t *testing.T) {
 		t.Errorf("invite %+v", inv)
 	}
 }
+
+// A recurring invite answers its series, though an occurrence's override
+// comes first.
+func TestParseInviteMaster(t *testing.T) {
+	inv := parseInvite([]byte("BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:u1\r\nRECURRENCE-ID:20261110T140000Z\r\n" +
+		"SUMMARY:Moved\r\nDTSTART:20261110T160000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:u1\r\nSUMMARY:Weekly\r\n" +
+		"RRULE:FREQ=WEEKLY\r\nDTSTART:20261103T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"))
+	if inv == nil || inv.Method != "REQUEST" || inv.RecurrenceID != "" || inv.Summary != "Weekly" || !slices.Equal(inv.Times, []string{"DTSTART:20261103T140000Z"}) {
+		t.Errorf("invite %+v", inv)
+	}
+}
