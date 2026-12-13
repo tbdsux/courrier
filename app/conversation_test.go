@@ -168,6 +168,11 @@ func TestScopedHTMLDropsTrackers(t *testing.T) {
 		t.Errorf("a picture's tracker kept: %q", h)
 	}
 
+	h = scopedHTML(`<svg><image xlink:href="https://t.example.com/p.gif" width="1" height="1"/></svg><video poster="https://t.example.com/v.gif" width="1"></video>`, "m1")
+	if strings.Contains(h, "t.example.com") {
+		t.Errorf("an SVG or video tracker kept: %q", h)
+	}
+
 	dark := `<style>@media (prefers-color-scheme: dark) { .dk { display: block !important } }</style><img class="dk" src="https://cdn.example.com/logo-white.png" style="display:none">`
 	if h := scopedHTML(dark, "m1"); !strings.Contains(h, "logo-white.png") {
 		t.Errorf("the dark mode logo dropped: %q", h)

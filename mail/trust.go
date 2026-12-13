@@ -285,20 +285,25 @@ var trackerURLs = []struct{ host, path string }{
 	{"mailtrack.io", "/trace/"},
 }
 
+// imageAttrs are the attributes an element loads an image from, by its
+// name. An "image" is SVG's: HTML reads <image> as <img>.
+var imageAttrs = map[string][]string{"img": {"src", "srcset"}, "image": {"href"}, "input": {"src"}, "video": {"poster"}}
+
 // IsTracker tells whether an element is a remote image that tells the
 // sender a message was opened: one a pixel at most, or from a known
 // tracker. Hidden doesn't count: a style sheet may show it, for dark mode
 // or on a phone.
 func IsTracker(n *html.Node) bool {
-	if n.Type != html.ElementNode || n.Data != "img" {
+	keys := imageAttrs[n.Data]
+	if n.Type != html.ElementNode || len(keys) == 0 {
 		return false
 	}
 
-	urls := imageURLs(n)
-	if n.Parent != nil && n.Parent.Data == "picture" { // the sources before it load in its place
+	urls := imageURLs(n, keys)
+	if n.Data == "img" && n.Parent != nil && n.Parent.Data == "picture" { // the sources before it load in its place
 		for s := n.PrevSibling; s != nil; s = s.PrevSibling {
 			if s.Type == html.ElementNode && s.Data == "source" {
-				urls = append(urls, imageURLs(s)...)
+				urls = append(urls, imageURLs(s, keys)...)
 			}
 		}
 	}
@@ -320,16 +325,19 @@ func IsTracker(n *html.Node) bool {
 	return remote && tinyBox(n.Attr)
 }
 
-// imageURLs are the addresses an element's src and srcset load from.
-func imageURLs(n *html.Node) []string {
+// imageURLs are the addresses an element loads from its attributes keys
+// (xlink:href is an href), each of a srcset's among them.
+func imageURLs(n *html.Node, keys []string) []string {
 	var out []string
 	for _, at := range n.Attr {
-		switch at.Key {
-		case "src":
-			out = append(out, at.Val)
+		switch {
+		case !slices.Contains(keys, at.Key):
 
-		case "srcset": // a comma in an address only cuts it short: its host and the start of its path stay
+		case at.Key == "srcset": // a comma in an address only cuts it short: its host and the start of its path stay
 			out = append(out, strings.FieldsFunc(at.Val, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })...)
+
+		default:
+			out = append(out, at.Val)
 		}
 	}
 
