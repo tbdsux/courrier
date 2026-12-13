@@ -33,6 +33,7 @@ type Header struct {
 	Size      int64
 	HasAttach bool
 	Snippet   string
+	Auto      bool // sent by a machine: an auto-reply, a delivery report
 }
 
 // Attachment is a part of a message saved as a file.

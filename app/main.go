@@ -243,9 +243,12 @@ func main() {
 			}
 		}()
 
-		go func() { // snoozes come due
+		go func() { // snoozes and reminders come due
 			for range time.Tick(time.Minute) {
-				win.Update(a.wakeSnoozes)
+				win.Update(func() {
+					a.wakeSnoozes()
+					a.followUps()
+				})
 			}
 		}()
 

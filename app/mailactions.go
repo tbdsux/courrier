@@ -866,6 +866,10 @@ func (a *app) messageMenu(m *ui.Menu, row store.Message) {
 		a.toggleMute(ms)
 	}
 
+	if len(ms) == 1 && a.sentByMe(row) {
+		m.Submenu(locales.ActionRemind(), func(sub *ui.Menu) { a.remindMenu(sub, row) })
+	}
+
 	if len(ms) == 1 && m.Item(locales.ActionSaveEML()).Chosen() {
 		a.saveEML(row)
 	}
@@ -922,6 +926,10 @@ func (a *app) actionButtons(c *ui.Context) {
 	mute := a.muteLabel(ms)
 	if iconButton(c, muteIcon, mute, locales.ActionWithKey(mute, "m")).Clicked() {
 		a.toggleMute(ms)
+	}
+
+	if len(ms) == 1 && a.sentByMe(ms[0]) {
+		buttonMenu(c, iconButton(c, remindIcon, locales.ActionRemind(), locales.ActionRemind()), func(m *ui.Menu) { a.remindMenu(m, ms[0]) })
 	}
 }
 

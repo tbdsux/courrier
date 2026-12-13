@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS groups (
   id   INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE
-);` + mailSchema + secretsSchema + draftsSchema + actionsSchema + identitiesSchema + threadsSchema + rulesSchema + snoozeSchema + mutedSchema
+);` + mailSchema + secretsSchema + draftsSchema + actionsSchema + identitiesSchema + threadsSchema + rulesSchema + snoozeSchema + mutedSchema + remindSchema
 
 // Open opens (and creates) the database at path.
 func Open(path string, secrets Secrets) (*Store, error) {
@@ -140,6 +140,7 @@ func Open(path string, secrets Secrets) (*Store, error) {
 		"ALTER TABLE folders ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE drafts ADD COLUMN rich TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE messages ADD COLUMN refs TEXT NOT NULL DEFAULT '[]'", // Header.Refs, as JSON
+		"ALTER TABLE messages ADD COLUMN auto INTEGER NOT NULL DEFAULT 0",
 	} {
 		if _, err := db.Execute(ctx, stmt); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			db.Close()
