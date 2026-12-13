@@ -544,6 +544,7 @@
   "shortcutSearch": "Buscar",
   "shortcutSnooze": "Posponer",
   "shortcutTaken": "{keys} ya es «{action}».",
+  "shortcutUnbound": "{keys} ya es «{other}», así que «{action}» no tiene atajo: elige uno en Ajustes.",
   "shortcutZoomIn": "Ampliar",
   "shortcutZoomOut": "Reducir",
   "shortcutsHint": "Haz clic en unas teclas y pulsa las nuevas. Esc cancela.",

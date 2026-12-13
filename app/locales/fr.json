@@ -544,6 +544,7 @@
   "shortcutSearch": "Rechercher",
   "shortcutSnooze": "Reporter",
   "shortcutTaken": "{keys} est déjà « {action} ».",
+  "shortcutUnbound": "{keys} est déjà « {other} » : « {action} » n’a donc pas de raccourci. Choisissez-en un dans Réglages.",
   "shortcutZoomIn": "Agrandir",
   "shortcutZoomOut": "Réduire",
   "shortcutsHint": "Cliquez sur des touches, puis appuyez sur les nouvelles. Échap annule.",

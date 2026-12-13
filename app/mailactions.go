@@ -89,6 +89,10 @@ func (k shortcut) label(i int) string {
 		return d.keys
 	}
 
+	if k.key == ui.KeyUnknown { // none
+		return "—"
+	}
+
 	s := ""
 	for _, m := range []struct {
 		mod  ui.Modifiers
@@ -138,16 +142,34 @@ func (a *app) resetShortcuts() {
 	a.saveShortcuts()
 }
 
-// loadShortcuts puts back the keys saved, over the defaults.
+// loadShortcuts puts back the keys saved, over the defaults. A shortcut
+// whose default a saved one took (one new since) is left without, and the
+// user told, once: that is saved.
 func (a *app) loadShortcuts() {
 	copy(shortcuts, defaultShortcuts)
 	saved := map[string][2]int{}
 	json.Unmarshal([]byte(a.st.Pref("ui.shortcuts")), &saved) // a missing or bad pref keeps the defaults
 
+	mine := map[int]bool{} // on keys saved
 	for i, k := range shortcuts {
-		if b, ok := saved[k.keys]; ok && keyNames[ui.Key(b[1])] != "" {
+		if b, ok := saved[k.keys]; ok && (keyNames[ui.Key(b[1])] != "" || ui.Key(b[1]) == ui.KeyUnknown) {
 			shortcuts[i].mods, shortcuts[i].key = ui.Modifiers(b[0]), ui.Key(b[1])
+			mine[i] = true
 		}
+	}
+
+	took := false
+	for i, k := range shortcuts {
+		for j, o := range shortcuts {
+			if !mine[i] && mine[j] && o.mods == k.mods && o.key == k.key {
+				shortcuts[i].key, took = ui.KeyUnknown, true
+				a.toast = locales.ShortcutUnbound(o.label(j), o.name(), k.name())
+			}
+		}
+	}
+
+	if took {
+		a.saveShortcuts()
 	}
 }
 

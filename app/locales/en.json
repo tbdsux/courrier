@@ -489,6 +489,7 @@
   "shortcutSearch": "Search",
   "shortcutSnooze": "Snooze",
   "shortcutTaken": "{keys} is already {action}.",
+  "shortcutUnbound": "{keys} is already {other}, so {action} has no shortcut: set one in Settings.",
   "shortcutZoomIn": "Zoom in",
   "shortcutZoomOut": "Zoom out",
   "shortcutsHint": "Click keys, then press the new ones. Esc cancels.",

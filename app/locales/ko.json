@@ -544,6 +544,7 @@
   "shortcutSearch": "검색",
   "shortcutSnooze": "다시 알림",
   "shortcutTaken": "{keys}은(는) 이미 ‘{action}’에 사용 중입니다.",
+  "shortcutUnbound": "{keys}은(는) 이미 ‘{other}’에 사용 중이므로 ‘{action}’에는 단축키가 없습니다. 설정에서 지정하세요.",
   "shortcutZoomIn": "확대",
   "shortcutZoomOut": "축소",
   "shortcutsHint": "키를 클릭한 다음 새 키를 누르세요. Esc를 누르면 취소됩니다.",

@@ -695,7 +695,7 @@ func (a *app) messageList(c *ui.Context) {
 		c.SetTheme(t)
 
 		for _, k := range shortcuts {
-			if !k.window {
+			if !k.window && k.key != ui.KeyUnknown {
 				list.OnShortcut(k.mods, k.key, func() { k.run(a) })
 			}
 		}

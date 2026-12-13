@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -636,5 +637,41 @@ func TestMuteLabel(t *testing.T) {
 
 	if muted, _ := st.Muted([]int64{trip.ID, talk.ID}); len(muted) > 0 {
 		t.Errorf("still muted: %v", muted)
+	}
+}
+
+// A saved shortcut keeps its key when a new one comes with it as default:
+// the new one is left without, and the user told, once.
+func TestShortcutsNewDefaultTaken(t *testing.T) {
+	a, tt, st, _ := actionsApp(t)
+	if err := st.SetPref("ui.shortcuts", `{"V":[0,`+strconv.Itoa(int(ui.KeyM))+`]}`); err != nil { // Move to… on M, from before M muted
+		t.Fatal(err)
+	}
+
+	a.loadShortcuts()
+	tt.Frame()
+
+	if !tt.HasText("M is already Move to…, so Mute or unmute has no shortcut: set one in Settings.") {
+		t.Errorf("not told: %v", tt.Texts())
+	}
+
+	click(t, tt, 0, "Oldest")
+	key(tt, 0, ui.KeyM)
+
+	if _, k := bound("M"); !a.movePick || k != ui.KeyUnknown {
+		t.Fatalf("M moves %v, mute on %v", a.movePick, k)
+	}
+
+	a.loadShortcuts() // as at the next launch
+	if _, k := bound("M"); a.toast != "" || k != ui.KeyUnknown {
+		t.Errorf("again: %q, mute on %v", a.toast, k)
+	}
+
+	a.sel = "general"
+	tt.SetSize(1100, 2600) // the whole shortcut list
+	tt.Frame()
+
+	if !tt.HasText("—") {
+		t.Errorf("no key to set in Settings: %v", tt.Texts())
 	}
 }

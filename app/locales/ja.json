@@ -489,6 +489,7 @@
   "shortcutSearch": "検索",
   "shortcutSnooze": "スヌーズ",
   "shortcutTaken": "{keys}はすでに「{action}」に使われています。",
+  "shortcutUnbound": "{keys}はすでに「{other}」に使われているため、「{action}」にはショートカットがありません。設定で割り当ててください。",
   "shortcutZoomIn": "拡大",
   "shortcutZoomOut": "縮小",
   "shortcutsHint": "キーをクリックしてから、新しいキーを押します。Escでキャンセルします。",

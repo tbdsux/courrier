@@ -489,6 +489,7 @@
   "shortcutSearch": "搜索",
   "shortcutSnooze": "稍后提醒",
   "shortcutTaken": "{keys} 已用于“{action}”。",
+  "shortcutUnbound": "{keys} 已用于“{other}”，因此“{action}”没有快捷键。请在设置中指定。",
   "shortcutZoomIn": "放大",
   "shortcutZoomOut": "缩小",
   "shortcutsHint": "点按按键，然后按下新的按键。按 Esc 取消。",

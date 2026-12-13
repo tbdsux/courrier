@@ -4956,6 +4956,18 @@ func (msgs Messages) ShortcutTaken(keys string, action string) string {
 	return Catalog.Format(msgs.locale, "shortcutTaken", map[string]any{"keys": keys, "action": action})
 }
 
+// ShortcutUnbound says "{keys} is already {other}, so {action} has no shortcut: set one in Settings."
+// in the language the app shows.
+func ShortcutUnbound(keys string, other string, action string) string {
+	return In(i18n.Locale()).ShortcutUnbound(keys, other, action)
+}
+
+// ShortcutUnbound says "{keys} is already {other}, so {action} has no shortcut: set one in Settings."
+// in the language of msgs.
+func (msgs Messages) ShortcutUnbound(keys string, other string, action string) string {
+	return Catalog.Format(msgs.locale, "shortcutUnbound", map[string]any{"keys": keys, "other": other, "action": action})
+}
+
 // ShortcutZoomIn says "Zoom in"
 // in the language the app shows.
 func ShortcutZoomIn() string { return In(i18n.Locale()).ShortcutZoomIn() }
