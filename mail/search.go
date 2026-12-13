@@ -137,7 +137,7 @@ func (q Query) Criteria() *imap.SearchCriteria {
 // from:<address> matches that sender alone, though search takes it as words.
 func (q Query) Matches(h Header) bool {
 	for _, w := range q.From {
-		if addr, ok := strings.CutPrefix(w, "<"); ok && strings.HasSuffix(addr, ">") && !strings.EqualFold(addr[:len(addr)-1], h.FromAddr) {
+		if addr, ok := Sender(w); ok && !strings.EqualFold(addr, h.FromAddr) {
 			return false
 		}
 	}
@@ -157,6 +157,15 @@ func (q Query) Matches(h Header) bool {
 		}
 	}
 	return (!q.HasAttach || h.HasAttach) && (!q.Unread || !h.Seen) && (!q.Flagged || h.Flagged)
+}
+
+// Sender is the address of a from: word <address>, which matches that
+// sender alone. Other words in <>, without an @, match as words.
+func Sender(w string) (string, bool) {
+	addr, ok := strings.CutPrefix(w, "<")
+	addr, ok2 := strings.CutSuffix(addr, ">")
+
+	return addr, ok && ok2 && strings.Contains(addr, "@")
 }
 
 // words is s in lower case without accents, as FTS5's remove_diacritics
