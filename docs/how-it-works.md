@@ -77,8 +77,8 @@ server and keeps the wake time locally; when it's due, the message moves
 back to where it was, unread.
 
 A reminder ("Remind me if no reply") keeps a sent message's Message-ID
-and due time locally. When it's due, and the account has synced since
-courrier last connected, every account's cache is checked for a message
+and due time locally. Once it's due, and the account has synced since
+then and isn't failing to, every account's cache is checked for a message
 that names it in its References or In-Reply-To (sharing the subject isn't
 enough), from an address that isn't one of yours and not sent by a
 machine (an out-of-office reply, a bounce). If there is none, the message

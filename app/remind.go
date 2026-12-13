@@ -87,13 +87,14 @@ func (a *app) cancelReminder(m store.Message) {
 }
 
 // followUps ends the reminders due, each once its account has synced since
-// it started, so a reply that came while courrier was closed or asleep
-// counts. A message no one answered is flagged, and a notification says so.
+// it came due and isn't failing to, so a reply that came while courrier was
+// closed, asleep or offline counts. A message no one answered is flagged,
+// and a notification says so.
 func (a *app) followUps() {
 	a.loadReminders()
 	now, ended, flagged := time.Now(), false, false
 	for _, r := range a.reminders {
-		if sy := a.syncers[r.AccountID]; r.Due.After(now) || sy == nil || sy.status.Updated.IsZero() {
+		if sy := a.syncers[r.AccountID]; r.Due.After(now) || sy == nil || sy.status.Err != nil || !sy.status.Updated.After(r.Due) {
 			continue
 		}
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -93,12 +94,18 @@ func TestRemindIfNoReply(t *testing.T) {
 		t.Fatal("still pending after cancel")
 	}
 
-	// Due, and no one has answered: only once the account has synced.
-	must(st.Remind(sent, time.Now().Add(-time.Minute)))
-	a.followUps()
+	// Due, and no one has answered: only once the account has synced since,
+	// and while it can.
+	due := time.Now().Add(-time.Minute)
+	must(st.Remind(sent, due))
 
-	if _, ok := a.reminder(sent); !ok || len(*shown) != 0 {
-		t.Fatalf("ended before a sync: %+v", *shown)
+	for _, s := range []*accountSync{nil, {status: courrier.Status{Updated: due.Add(-time.Hour)}}, {status: courrier.Status{Updated: time.Now(), Err: errors.New("offline")}}} {
+		a.syncers[acc] = s
+		a.followUps()
+
+		if _, ok := a.reminder(sent); !ok || len(*shown) != 0 {
+			t.Fatalf("ended on %+v: %+v", s, *shown)
+		}
 	}
 
 	a.syncers[acc] = &accountSync{status: courrier.Status{Updated: time.Now()}}
