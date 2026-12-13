@@ -32,8 +32,16 @@ type Invite struct {
 
 // parseInvite reads the first event of an iCalendar file, nil when it has none.
 func parseInvite(data []byte) *Invite {
-	s := strings.ReplaceAll(string(data), "\r\n", "\n")
+	// A lone CR ends a line too, and a value holds no other control
+	// character: a reply repeats what the invite says.
+	s := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(string(data))
 	s = strings.NewReplacer("\n ", "", "\n\t", "").Replace(s) // unfold
+	s = strings.Map(func(r rune) rune {
+		if r < ' ' && r != '\n' && r != '\t' || r == 0x7f {
+			return -1
+		}
+		return r
+	}, s)
 
 	var inv Invite
 	found, depth := false, 0 // depth: inside the event, and its alarms
@@ -241,7 +249,7 @@ func InviteReply(inv Invite, me *netmail.Address, attendee, partstat string, now
 		Text: fmt.Sprintf("%s has %s: %s\n", cmp.Or(me.Name, me.Address), words[1], inv.Summary), Calendar: cal.String()}
 }
 
-var icsEscape = strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`)
+var icsEscape = strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\r\n", `\n`, "\n", `\n`, "\r", `\n`)
 
 // icsCN is the CN parameter of name, "" when it is none or only addr.
 // A parameter value can't hold a quote or a control character.

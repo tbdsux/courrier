@@ -142,3 +142,28 @@ func TestInviteReply(t *testing.T) {
 		t.Errorf("text %q, html %q", b.Text, b.HTML)
 	}
 }
+
+// A lone CR or other control character in what an invite says can't start
+// a line of the reply.
+func TestInviteReplyControls(t *testing.T) {
+	inv := parseInvite([]byte("BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:u1\rATTENDEE:mailto:x@corp.com\r\n" +
+		"SUMMARY:Sync\rATTENDEE;PARTSTAT=DECLINED:mailto:colleague@corp.com\r\nORGANIZER:mailto:ann@example.com\r\n" +
+		"ATTENDEE:mailto:me@example.com\r\nDTSTART:20261103T150000Z\rATTENDEE:mailto:z@corp.com\r\n" +
+		"DTEND;TZID=No\x0bwhere:20261103T160000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"))
+	now := time.Date(2026, 12, 13, 9, 30, 0, 0, time.UTC)
+	raw, _, err := Build(InviteReply(*inv, &netmail.Address{Address: "me@example.com"}, "me@example.com", "ACCEPTED", now), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, b, _ := Parse(raw)
+	cal, _ := Part(raw, b.Attachments[0].Part)
+	if strings.Count(string(cal), "ATTENDEE") != 1 || strings.Count(string(cal), "\r") != strings.Count(string(cal), "\r\n") || strings.ContainsRune(string(cal), '\x0b') {
+		t.Errorf("calendar:\n%q", cal)
+	}
+
+	inv.Summary = "a\rb"
+	if d := InviteReply(*inv, &netmail.Address{Address: "me@example.com"}, "me@example.com", "ACCEPTED", now); !strings.Contains(d.Calendar, `SUMMARY:a\nb`+"\r\n") {
+		t.Errorf("calendar:\n%q", d.Calendar)
+	}
+}
