@@ -74,10 +74,10 @@ Rules run in the app, on mail a sync reports as new, so only while courrier
 runs. They match header fields and the snippet, and their effects are
 ordinary queued actions. Before them, new Inbox mail of a muted
 conversation is marked read, archived and not notified, as a rule would.
-A mute keeps the Message-IDs the conversation had (`mutes`), so a reply
-that names any of them is muted too. Snooze moves a message to a
-"Snoozed" folder on the server and keeps the wake time locally; when it's
-due, the message moves back to where it was, unread.
+A mute keeps the Message-IDs the conversation had (`muted`), so a reply
+that names any of them is muted too, in any account. Snooze moves a
+message to a "Snoozed" folder on the server and keeps the wake time
+locally; when it's due, the message moves back to where it was, unread.
 
 ## Storage and secrets
 
@@ -104,7 +104,7 @@ One SQLite file, `courrier.db`; each `store/*.go` file creates its own tables.
 | `drafts`, `draft_files`, `outbox` | mail being written and waiting to send |
 | `contacts` | addresses for suggestions in To / Cc |
 | `rules`, `snoozes` | mail rules and snoozed messages' wake times |
-| `mutes` | Message-IDs of muted conversations |
+| `muted` | Message-IDs of muted conversations |
 | `pop3_seen` | UIDLs already downloaded, per POP3 account |
 | `prefs` | settings and window layout |
 

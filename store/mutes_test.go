@@ -107,3 +107,31 @@ func TestMute(t *testing.T) {
 		t.Errorf("still muted: %v %v", muted, err)
 	}
 }
+
+// A conversation that reaches two accounts is muted, and unmuted, in both.
+func TestMuteAcrossAccounts(t *testing.T) {
+	s, _ := open(t)
+	a1, a2 := account(t, s), account(t, s)
+	for _, acc := range []int64{a1, a2} {
+		must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}}))
+		must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(1, "a@x", "Plan")}))
+	}
+
+	first, _, err := s.MessageByUID(a1, "INBOX", 1)
+	must(t, err)
+	must(t, s.Mute([]int64{first.Thread}))
+	must(t, s.AddHeaders(a2, "INBOX", []mail.Header{unread(2, "b@x", "Re: Plan", "a@x")}))
+
+	reply, _, err := s.MessageByUID(a2, "INBOX", 2)
+	must(t, err)
+
+	if _, n, err := s.SortMuted([]Message{reply}); err != nil || n != 1 {
+		t.Fatalf("muted %d of the other account's reply: %v", n, err)
+	}
+
+	must(t, s.Unmute([]int64{reply.Thread}))
+
+	if muted, err := s.Muted([]int64{first.ID}); err != nil || len(muted) > 0 {
+		t.Errorf("still muted: %v %v", muted, err)
+	}
+}

@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS groups (
   id   INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE
-);` + mailSchema + secretsSchema + draftsSchema + actionsSchema + identitiesSchema + threadsSchema + rulesSchema + snoozeSchema + mutesSchema
+);` + mailSchema + secretsSchema + draftsSchema + actionsSchema + identitiesSchema + threadsSchema + rulesSchema + snoozeSchema + mutedSchema
 
 // Open opens (and creates) the database at path.
 func Open(path string, secrets Secrets) (*Store, error) {
