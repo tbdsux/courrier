@@ -209,7 +209,7 @@ func mislink(text, href string) (Mislink, bool) {
 		return Mislink{}, false
 	}
 
-	target := browserHost(href)
+	target, _ := browserURL(href)
 	if target == "" {
 		return Mislink{}, false
 	}
@@ -222,21 +222,31 @@ func mislink(text, href string) (Mislink, bool) {
 	return Mislink{Shown: s, Target: target}, true
 }
 
-// browserHost is the host a browser goes to for an http(s) href, "" for
-// any other. url.Parse refuses or misreads what browsers mend (tabs and
-// newlines, "\" for "/", missing slashes, a %-encoded host), and browsers
-// report a host in punycode, which a click is matched against.
-func browserHost(href string) string {
+// browserURL is the host and path a browser goes to for an http(s) href,
+// "" for any other. url.Parse refuses or misreads what browsers mend (tabs
+// and newlines, "\" for "/", missing slashes, a %-encoded host), and
+// browsers report a host in punycode, which a click is matched against.
+// The path has no doubled slashes, which servers take as one.
+func browserURL(href string) (host, path string) {
 	s := strings.TrimFunc(href, func(r rune) bool { return r <= ' ' })
-	s = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(s)
+	s = strings.NewReplacer("\t", "", "\n", "", "\r", "", `\`, "/").Replace(s)
 	scheme, rest, ok := strings.Cut(s, ":")
 	if !ok || !strings.EqualFold(scheme, "http") && !strings.EqualFold(scheme, "https") {
-		return ""
+		return "", ""
 	}
 
-	rest = strings.TrimLeft(rest, `/\`)
-	if i := strings.IndexAny(rest, `/\?#`); i >= 0 {
+	if i := strings.IndexAny(rest, "?#"); i >= 0 {
 		rest = rest[:i]
+	}
+
+	rest, path, _ = strings.Cut(strings.TrimLeft(rest, "/"), "/")
+	path = "/" + path
+	for strings.Contains(path, "//") {
+		path = strings.ReplaceAll(path, "//", "/")
+	}
+
+	if p, err := url.PathUnescape(path); err == nil {
+		path = p
 	}
 
 	rest = rest[strings.LastIndex(rest, "@")+1:] // what's before is a user name
@@ -244,12 +254,12 @@ func browserHost(href string) string {
 		rest = u
 	}
 
-	host := (&url.URL{Host: rest}).Hostname()
+	host = (&url.URL{Host: rest}).Hostname()
 	if a, err := idna.Lookup.ToASCII(host); err == nil {
 		host = a
 	}
 
-	return strings.ToLower(host)
+	return strings.ToLower(host), path
 }
 
 // site is the domain a host belongs to: "mail.example.co.uk" is "example.co.uk".
@@ -290,7 +300,7 @@ func IsTracker(tag string, attrs []html.Attribute) bool {
 		}
 	}
 
-	host := browserHost(src)
+	host, path := browserURL(src)
 	if host == "" { // cid: and data: images come with the message
 		return false
 	}
@@ -299,16 +309,11 @@ func IsTracker(tag string, attrs []html.Attribute) bool {
 		return true
 	}
 
-	u, err := url.Parse(strings.TrimSpace(src))
-	if err != nil {
-		return false
-	}
-
 	return slices.ContainsFunc(trackerURLs, func(t struct{ host, path string }) bool {
 		onHost := t.host == "" || host == t.host || strings.HasSuffix(host, "."+t.host) ||
 			strings.HasSuffix(t.host, ".") && strings.HasPrefix(host, t.host)
 
-		return onHost && strings.HasPrefix(u.Path, t.path)
+		return onHost && strings.HasPrefix(path, t.path)
 	})
 }
 

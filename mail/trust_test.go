@@ -122,6 +122,12 @@ func TestTrackers(t *testing.T) {
 		{"spacer", `<img src="https://cdn.example.com/s.gif" width="1" height="20">`, 0},
 		{"style over attribute", `<img src="https://cdn.example.com/line.gif" width="1" style="width:600px">`, 0},
 		{"style height", `<img src="https://cdn.example.com/s.gif" style="width:1px" height="40">`, 0},
+
+		// A known tracker's path as a browser mends it.
+		{"backslashes", `<img src="https://x.list-manage.com\track\open.php?u=1">`, 1},
+		{"newline", `<img src="https://x.list-manage.com/track/op&#10;en.php?u=1">`, 1},
+		{"tab", "<img src=\"https://x.list-manage.com/track/op\ten.php?u=1\">", 1},
+		{"double slash", `<img src="https://links.shop.example//wf/open?upn=1">`, 1},
 	} {
 		if got := trackers(tc.html); got != tc.want {
 			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)
