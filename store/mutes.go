@@ -55,6 +55,23 @@ WHERE thread_id IN (SELECT value FROM json_each(?1)) OR thread_id IN (SELECT thr
 	return err
 }
 
+// InboxOf returns the messages of conversations, by Message.Thread, in an
+// Inbox.
+func (s *Store) InboxOf(threads []int64) ([]Message, error) {
+	rows, err := s.db.Query(ctx, "SELECT "+messageCols+` FROM messages m JOIN folders f ON f.id = m.folder_id
+WHERE f.special = 'inbox' AND m.thread_id IN (SELECT value FROM json_each(?1)) ORDER BY m.date, m.id`, jsonList(threads))
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]Message, len(rows.Values))
+	for i, r := range rows.Values {
+		out[i] = scanMessage(r)
+	}
+
+	return out, nil
+}
+
 // Muted returns which of messages are in a muted conversation.
 func (s *Store) Muted(ids []int64) (map[int64]bool, error) {
 	rows, err := s.db.Query(ctx, `SELECT m.id FROM messages m WHERE m.id IN (SELECT value FROM json_each(?1)) AND EXISTS (

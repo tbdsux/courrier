@@ -571,7 +571,7 @@ func threadsOf(ms []store.Message) []int64 {
 }
 
 // mute mutes the conversations of ms, so their new replies skip the
-// Inbox, and archives those of ms in the Inbox. Undo unmutes them too.
+// Inbox, and archives their mail in the Inbox. Undo unmutes them too.
 func (a *app) mute(ms []store.Message) {
 	refs, err := a.st.Mute(threadsOf(ms))
 	switch {
@@ -583,11 +583,10 @@ func (a *app) mute(ms []store.Message) {
 		return
 	}
 
-	var inbox []store.Message
-	for _, m := range ms {
-		if m.Special == "inbox" {
-			inbox = append(inbox, m)
-		}
+	inbox, err := a.st.InboxOf(threadsOf(ms))
+	if err != nil {
+		a.toast = locales.ToastMoveFailed(err.Error())
+		return
 	}
 
 	a.undo = nil

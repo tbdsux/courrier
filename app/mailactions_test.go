@@ -546,3 +546,26 @@ func TestMuteConversation(t *testing.T) {
 		t.Error("the muted reply stays in the Inbox")
 	}
 }
+
+// Muting a message archives its whole conversation's Inbox mail, the list
+// showing messages, not conversations.
+func TestMuteArchivesConversation(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	a.set.Threads = false
+	day := time.Date(2026, 10, 20, 10, 0, 0, 0, time.Local)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{
+		{UID: 4, FromName: "Eve", MessageID: "trip@x", Subject: "Trip", Date: day.Add(3 * time.Hour)},
+		{UID: 5, FromName: "Ann", MessageID: "re-trip@x", Refs: []string{"trip@x"}, Subject: "Re: Trip", Date: day.Add(4 * time.Hour)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	click(t, tt, 0, "Re: Trip")
+	key(tt, 0, ui.KeyM)
+
+	if got := subjectsShown(a); got != "Newest,Launch plan,Oldest" {
+		t.Errorf("left in the Inbox: %s", got)
+	}
+}
