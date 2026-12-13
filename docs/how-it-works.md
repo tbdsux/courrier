@@ -88,6 +88,16 @@ matches `from:<address>` (that address alone) and moves its mail to Junk,
 without a notification. It runs first, so no other rule moves that mail
 elsewhere. Unblocking deletes it.
 
+A reminder ("Remind me if no reply") keeps a sent message's Message-ID,
+subject and due time locally. Once it's due, and the account has synced
+since then and isn't failing to, every account's cache is checked for a
+message that names it in its References or In-Reply-To (sharing the
+subject isn't enough), from an address that isn't one of yours and not
+sent by a machine (an out-of-office reply, a bounce). If there is none, a
+notification says so, and the message, if still cached, is flagged with
+the usual queued action. Only the cache is checked: a reply in a folder
+courrier hasn't synced is missed.
+
 ## Storage and secrets
 
 - The database is `courrier.db` in the app's user-data folder
@@ -114,6 +124,7 @@ One SQLite file, `courrier.db`; each `store/*.go` file creates its own tables.
 | `contacts` | addresses for suggestions in To / Cc |
 | `rules`, `snoozes` | mail rules and snoozed messages' wake times |
 | `muted` | Message-IDs of muted conversations |
+| `reminders` | sent messages to bring back if no one replies |
 | `pop3_seen` | UIDLs already downloaded, per POP3 account |
 | `prefs` | settings and window layout |
 

@@ -234,10 +234,11 @@ func (ic *imapConn) selectFolder(path string) (*imap.SelectData, error) {
 	return ic.c.Select(path, &imap.SelectOptions{CondStore: ic.c.Caps().Has(imap.CapCondStore)}).Wait()
 }
 
-// previewFields are the header fields the list and conversations use, and
-// those that say how to read the body.
+// previewFields are the header fields the list and conversations use,
+// those that say how to read the body, and those that mark mail a machine
+// sent.
 var previewFields = []string{"Message-ID", "References", "In-Reply-To", "Subject", "From", "To", "Cc", "Date",
-	"MIME-Version", "Content-Type", "Content-Transfer-Encoding"}
+	"MIME-Version", "Content-Type", "Content-Transfer-Encoding", "Auto-Submitted", "X-Autoreply", "X-Autorespond"}
 
 // previewFetch fetches what the list shows: the header fields it uses and
 // the first text bytes of the body, for the snippet. Not the whole header

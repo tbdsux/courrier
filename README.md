@@ -40,6 +40,9 @@ show HTML mail in a sandbox (no scripts, no remote images unless you allow them)
   Block a sender in one click: their mail goes to Junk, now and later.
 - **Rules, snooze and send later**: sort new mail automatically, snooze a
   message until a time you pick, schedule a send, templates and saved searches.
+- **Follow-ups**: "Remind me if no reply" on a message you sent brings it
+  back, flagged and with a notification, if no one has answered by the time
+  you pick.
 - **Identities and signatures**: send as any of your addresses, each with its
   own name and signature.
 - **In the background**: new-mail notifications, unread count on the

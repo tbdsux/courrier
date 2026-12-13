@@ -704,6 +704,16 @@ func (msgs Messages) ActionNotJunk() string {
 	return Catalog.Format(msgs.locale, "actionNotJunk", nil)
 }
 
+// ActionRemind says "Remind me if no reply"
+// in the language the app shows.
+func ActionRemind() string { return In(i18n.Locale()).ActionRemind() }
+
+// ActionRemind says "Remind me if no reply"
+// in the language of msgs.
+func (msgs Messages) ActionRemind() string {
+	return Catalog.Format(msgs.locale, "actionRemind", nil)
+}
+
 // ActionReply says "Reply"
 // in the language the app shows.
 func ActionReply() string { return In(i18n.Locale()).ActionReply() }
@@ -3014,6 +3024,16 @@ func (msgs Messages) NotePGPSigned() string {
 	return Catalog.Format(msgs.locale, "notePGPSigned", nil)
 }
 
+// NoteRemind says "If no one replies by {time}, you'll be reminded."
+// in the language the app shows.
+func NoteRemind(time_ string) string { return In(i18n.Locale()).NoteRemind(time_) }
+
+// NoteRemind says "If no one replies by {time}, you'll be reminded."
+// in the language of msgs.
+func (msgs Messages) NoteRemind(time_ string) string {
+	return Catalog.Format(msgs.locale, "noteRemind", map[string]any{"time": time_})
+}
+
 // NoteSMIMEBad says "Don't trust this message's S/MIME signature: {problem}."
 // in the language the app shows.
 func NoteSMIMEBad(problem string) string { return In(i18n.Locale()).NoteSMIMEBad(problem) }
@@ -3062,6 +3082,16 @@ func NotifyNewMessages(count int) string { return In(i18n.Locale()).NotifyNewMes
 // in the language of msgs.
 func (msgs Messages) NotifyNewMessages(count int) string {
 	return Catalog.Format(msgs.locale, "notifyNewMessages", map[string]any{"count": count})
+}
+
+// NotifyNoReply says "No reply yet: {subject}"
+// in the language the app shows.
+func NotifyNoReply(subject string) string { return In(i18n.Locale()).NotifyNoReply(subject) }
+
+// NotifyNoReply says "No reply yet: {subject}"
+// in the language of msgs.
+func (msgs Messages) NotifyNoReply(subject string) string {
+	return Catalog.Format(msgs.locale, "notifyNoReply", map[string]any{"subject": subject})
 }
 
 // NotifySendersAndOthers says "{senders} and others"
@@ -3546,6 +3576,26 @@ func ReaderThreadCount(count int) string { return In(i18n.Locale()).ReaderThread
 // in the language of msgs.
 func (msgs Messages) ReaderThreadCount(count int) string {
 	return Catalog.Format(msgs.locale, "readerThreadCount", map[string]any{"count": count})
+}
+
+// RemindBy says "Remind me if no reply by"
+// in the language the app shows.
+func RemindBy() string { return In(i18n.Locale()).RemindBy() }
+
+// RemindBy says "Remind me if no reply by"
+// in the language of msgs.
+func (msgs Messages) RemindBy() string {
+	return Catalog.Format(msgs.locale, "remindBy", nil)
+}
+
+// RemindCancel says "Cancel reminder"
+// in the language the app shows.
+func RemindCancel() string { return In(i18n.Locale()).RemindCancel() }
+
+// RemindCancel says "Cancel reminder"
+// in the language of msgs.
+func (msgs Messages) RemindCancel() string {
+	return Catalog.Format(msgs.locale, "remindCancel", nil)
 }
 
 // RowAnswered says "Answered"
@@ -6020,6 +6070,18 @@ func (msgs Messages) ToastReadDraftsFailed(error string) string {
 	return Catalog.Format(msgs.locale, "toastReadDraftsFailed", map[string]any{"error": error})
 }
 
+// ToastReadRemindersFailed says "Couldn't check the reminders: {error}"
+// in the language the app shows.
+func ToastReadRemindersFailed(error string) string {
+	return In(i18n.Locale()).ToastReadRemindersFailed(error)
+}
+
+// ToastReadRemindersFailed says "Couldn't check the reminders: {error}"
+// in the language of msgs.
+func (msgs Messages) ToastReadRemindersFailed(error string) string {
+	return Catalog.Format(msgs.locale, "toastReadRemindersFailed", map[string]any{"error": error})
+}
+
 // ToastReadRulesFailed says "Couldn't read the rules: {error}"
 // in the language the app shows.
 func ToastReadRulesFailed(error string) string { return In(i18n.Locale()).ToastReadRulesFailed(error) }
@@ -6040,6 +6102,26 @@ func ToastReadSnoozedFailed(error string) string {
 // in the language of msgs.
 func (msgs Messages) ToastReadSnoozedFailed(error string) string {
 	return Catalog.Format(msgs.locale, "toastReadSnoozedFailed", map[string]any{"error": error})
+}
+
+// ToastRemindFailed says "Couldn't change the reminder: {error}"
+// in the language the app shows.
+func ToastRemindFailed(error string) string { return In(i18n.Locale()).ToastRemindFailed(error) }
+
+// ToastRemindFailed says "Couldn't change the reminder: {error}"
+// in the language of msgs.
+func (msgs Messages) ToastRemindFailed(error string) string {
+	return Catalog.Format(msgs.locale, "toastRemindFailed", map[string]any{"error": error})
+}
+
+// ToastReminderCancelled says "Reminder cancelled"
+// in the language the app shows.
+func ToastReminderCancelled() string { return In(i18n.Locale()).ToastReminderCancelled() }
+
+// ToastReminderCancelled says "Reminder cancelled"
+// in the language of msgs.
+func (msgs Messages) ToastReminderCancelled() string {
+	return Catalog.Format(msgs.locale, "toastReminderCancelled", nil)
 }
 
 // ToastReorderFailed says "Couldn't reorder: {error}"

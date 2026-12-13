@@ -220,3 +220,18 @@ func TestRefsAndTopic(t *testing.T) {
 		}
 	}
 }
+
+func TestParseAuto(t *testing.T) {
+	for head, auto := range map[string]bool{
+		"":                                 false,
+		"Auto-Submitted: no\r\n":           false,
+		"Auto-Submitted: auto-replied\r\n": true,
+		"X-Autoreply: yes\r\n":             true,
+		"Content-Type: multipart/report; report-type=delivery-status; boundary=b\r\n": true,
+	} {
+		h, _, err := Parse([]byte("From: bob@example.com\r\nSubject: Re: Plan\r\n" + head + "\r\nhi\r\n"))
+		if err != nil || h.Auto != auto {
+			t.Errorf("%q: auto %v, %v", head, h.Auto, err)
+		}
+	}
+}
