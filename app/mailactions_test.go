@@ -606,3 +606,35 @@ func TestMuteArchiveFails(t *testing.T) {
 		t.Errorf("toasts %v", tt.Texts())
 	}
 }
+
+// Rows of muted conversations say Unmute, open or not, and unmute.
+func TestMuteLabel(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{
+		{UID: 4, FromName: "Eve", MessageID: "trip@x", Subject: "Trip"},
+		{UID: 5, FromName: "Eve", MessageID: "talk@x", Subject: "Talk"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	trip, _, _ := st.MessageByUID(acc, "INBOX", 4)
+	talk, _, _ := st.MessageByUID(acc, "INBOX", 5)
+	if _, err := st.Mute([]int64{trip.Thread, talk.Thread}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	click(t, tt, 0, "Trip")
+	click(t, tt, ui.Cmd, "Talk")
+
+	if !tt.HasText("Unmute") || tt.HasText("Mute") {
+		t.Fatalf("buttons: %v", tt.Texts())
+	}
+
+	key(tt, 0, ui.KeyM)
+
+	if muted, _ := st.Muted([]int64{trip.ID, talk.ID}); len(muted) > 0 {
+		t.Errorf("still muted: %v", muted)
+	}
+}

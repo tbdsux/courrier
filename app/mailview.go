@@ -303,6 +303,7 @@ func (a *app) reloadSoon() {
 // reloadMail reads the folders, the list (or the search's results) and
 // the message shown again from the store, keeping the messages chosen.
 func (a *app) reloadMail() {
+	a.mutedOf = ""
 	var err error
 	if a.outbox, err = a.st.AllOutbox(); err != nil {
 		a.mailErr = err.Error()

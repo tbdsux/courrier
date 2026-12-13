@@ -79,6 +79,8 @@ type app struct {
 	openFile     func(title string) (string, error)       // asks for a file to read; "" when canceled
 	pickDir      func(title string) (string, error)       // asks for a folder; "" when canceled
 	undo         *undoMove                                // a move just made, for its Undo toast
+	mutedOf      string                                   // the rows allMuted last told of, by ID; "" to ask again
+	mutedAll     bool
 	askExpunge   bool
 	expunging    []store.Message
 	movePick     bool // the Move to… picker

@@ -544,22 +544,41 @@ func (a *app) undoToast(c *ui.Context) {
 
 // toggleMute mutes the conversations of ms, or unmutes them when all are.
 func (a *app) toggleMute(ms []store.Message) {
-	ids := idsOf(ms)
-	if len(ids) == 0 {
+	if len(idsOf(ms)) == 0 {
 		return
 	}
 
-	muted, err := a.st.Muted(ids)
+	all, err := a.allMuted(ms)
 	if err != nil {
 		a.toast = locales.ToastMuteFailed(err.Error())
 		return
 	}
 
-	if slices.ContainsFunc(ids, func(id int64) bool { return !muted[id] }) {
-		a.mute(ms)
-	} else {
+	if all {
 		a.unmute(ms)
+	} else {
+		a.mute(ms)
 	}
+}
+
+// allMuted tells whether all of ms are in muted conversations. The menu
+// and the buttons ask on every build, so it keeps the answer until
+// reloadMail.
+func (a *app) allMuted(ms []store.Message) (bool, error) {
+	ids := idsOf(ms)
+	of := fmt.Sprint(ids)
+	if of == a.mutedOf {
+		return a.mutedAll, nil
+	}
+
+	muted, err := a.st.Muted(ids)
+	if err != nil {
+		return false, err
+	}
+
+	a.mutedOf, a.mutedAll = of, len(ids) > 0 && !slices.ContainsFunc(ids, func(id int64) bool { return !muted[id] })
+
+	return a.mutedAll, nil
 }
 
 // threadsOf are the conversations of ms.
@@ -584,6 +603,8 @@ func (a *app) mute(ms []store.Message) {
 		a.toast = locales.ToastMuteFailed(err.Error())
 		return
 	}
+
+	a.mutedOf = ""
 
 	inbox, err := a.st.InboxOf(threadsOf(ms))
 	if err != nil {
@@ -621,10 +642,9 @@ func (a *app) isMuted(ms []store.Message) bool {
 	return err == nil && len(muted) > 0
 }
 
-// muteLabel names toggleMute for ms: Unmute when they are the muted
-// conversation shown.
+// muteLabel names toggleMute for ms.
 func (a *app) muteLabel(ms []store.Message) string {
-	if r := a.cur; r != nil && r.muted && len(ms) == 1 && slices.ContainsFunc(r.thread, func(x store.Message) bool { return x.ID == ms[0].ID }) {
+	if all, _ := a.allMuted(ms); all {
 		return locales.ActionUnmute()
 	}
 
