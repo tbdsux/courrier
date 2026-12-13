@@ -288,7 +288,11 @@ func (a *app) cardAttachments(c *ui.Context, m store.Message, b courrier.Body) {
 			ui.Text(c, at.Filename).SingleLine().Shrink(1)
 			ui.Text(c, at.MIMEType+" · "+humanSize(at.Size)).FontSize(11).TextColor(t.TextMuted).SingleLine().Grow(1)
 
-			if ui.Button(c, locales.CommonSave()).Label(locales.ConvSaveNamed(at.Filename)).Clicked() {
+			if canOpen(attachmentName(at.Filename)) && ui.Button(c.Key("open"), locales.CommonOpen()).Label(locales.ConvOpenNamed(at.Filename)).Clicked() {
+				a.openAttachment(m, at)
+			}
+
+			if ui.Button(c.Key("save"), locales.CommonSave()).Label(locales.ConvSaveNamed(at.Filename)).Clicked() {
 				a.saveAttachment(m, at)
 			}
 		})
@@ -312,7 +316,7 @@ func (a *app) focusOn(r *reader, m store.Message) {
 // The page
 
 // pageLink acts on a link of the conversation's page: courrier://reply/ID,
-// all/ID, forward/ID, save/ID?part=P.
+// all/ID, forward/ID, save/ID?part=P, open/ID?part=P.
 func (a *app) pageLink(u *url.URL) {
 	r := a.cur
 	if r == nil {
@@ -330,9 +334,15 @@ func (a *app) pageLink(u *url.URL) {
 			a.focusOn(r, m)
 			a.respond(u.Host)
 
-		case "save":
+		case "save", "open":
 			for _, at := range r.bodies[m.ID].Attachments {
-				if at.Part == u.Query().Get("part") {
+				if at.Part != u.Query().Get("part") {
+					continue
+				}
+
+				if u.Host == "open" {
+					a.openAttachment(m, at)
+				} else {
 					a.saveAttachment(m, at)
 				}
 			}
@@ -446,6 +456,9 @@ details.more > summary::before, details.more > summary::after { content: ""; fle
 details.more[open] > summary { display: none; }
 .att { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .att a { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; color: var(--text); text-decoration: none; font-size: 12px; }
+.att .file { display: flex; }
+.att .file a:first-child { border-radius: 8px 0 0 8px; }
+.att .file a + a { border-left: 0; border-radius: 0 8px 8px 0; color: var(--muted); }
 .note { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; padding: 6px 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .note span { flex: 1; }
 .note.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); }
@@ -771,9 +784,22 @@ func (r *reader) pageCard(sb *strings.Builder, i int) {
 
 	var atts []string
 	for _, at := range b.Attachments {
-		if !inlined(at, shown) {
-			atts = append(atts, fmt.Sprintf(`<a href="courrier://save/%d?part=%s">📎 %s · %s</a>`, m.ID, url.QueryEscape(at.Part), esc(at.Filename), humanSize(at.Size)))
+		if inlined(at, shown) {
+			continue
 		}
+
+		// The chip opens a document, with Save beside it; anything else it only saves.
+		link := func(act string) string {
+			return fmt.Sprintf("courrier://%s/%d?part=%s", act, m.ID, url.QueryEscape(at.Part))
+		}
+		chip := fmt.Sprintf("📎 %s · %s", esc(at.Filename), humanSize(at.Size))
+		if !canOpen(attachmentName(at.Filename)) {
+			atts = append(atts, fmt.Sprintf(`<a href="%s">%s</a>`, link("save"), chip))
+			continue
+		}
+
+		atts = append(atts, fmt.Sprintf(`<span class="file"><a href="%s" title="%s">%s</a><a href="%s" title="%s">%s</a></span>`,
+			link("open"), esc(locales.ConvOpenNamed(at.Filename)), chip, link("save"), esc(locales.ConvSaveNamed(at.Filename)), esc(locales.CommonSave())))
 	}
 
 	if len(atts) > 0 {

@@ -92,6 +92,13 @@ func main() {
 			}
 		}
 
+		if cache, err := mygo.App.Path(mygo.PathCache); err != nil {
+			log.Println("cache folder:", err) // attachments can only be saved
+		} else {
+			a.attDir = filepath.Join(cache, "attachments")
+			a.openPath = mygo.Shell.OpenPath
+		}
+
 		a.saveFile = func(title, name string) (string, error) {
 			return mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: win, Title: title, DefaultPath: name})
 		}
@@ -229,8 +236,9 @@ func main() {
 		a.startSync()
 		a.reopenDrafts()
 
-		go func() { // the cache's limit, a while after launch and then daily
+		go func() { // the cache's limit and opened attachments, a while after launch and then daily
 			for time.Sleep(10 * time.Minute); ; time.Sleep(24 * time.Hour) {
+				sweepAttachments(a.attDir, time.Now())
 				win.Update(func() { a.sweep(false) })
 			}
 		}()

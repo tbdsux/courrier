@@ -886,6 +886,16 @@ func (msgs Messages) CommonOK() string {
 	return Catalog.Format(msgs.locale, "commonOK", nil)
 }
 
+// CommonOpen says "Open"
+// in the language the app shows.
+func CommonOpen() string { return In(i18n.Locale()).CommonOpen() }
+
+// CommonOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) CommonOpen() string {
+	return Catalog.Format(msgs.locale, "commonOpen", nil)
+}
+
 // CommonPassword says "Password"
 // in the language the app shows.
 func CommonPassword() string { return In(i18n.Locale()).CommonPassword() }
@@ -1370,6 +1380,16 @@ func ConvOpenFrom(sender string) string { return In(i18n.Locale()).ConvOpenFrom(
 // in the language of msgs.
 func (msgs Messages) ConvOpenFrom(sender string) string {
 	return Catalog.Format(msgs.locale, "convOpenFrom", map[string]any{"sender": sender})
+}
+
+// ConvOpenNamed says "Open {name}"
+// in the language the app shows.
+func ConvOpenNamed(name string) string { return In(i18n.Locale()).ConvOpenNamed(name) }
+
+// ConvOpenNamed says "Open {name}"
+// in the language of msgs.
+func (msgs Messages) ConvOpenNamed(name string) string {
+	return Catalog.Format(msgs.locale, "convOpenNamed", map[string]any{"name": name})
 }
 
 // ConvSaveNamed says "Save {name}"
@@ -5712,6 +5732,18 @@ func ToastOfflineAttachments() string { return In(i18n.Locale()).ToastOfflineAtt
 // in the language of msgs.
 func (msgs Messages) ToastOfflineAttachments() string {
 	return Catalog.Format(msgs.locale, "toastOfflineAttachments", nil)
+}
+
+// ToastOpenAttachmentFailed says "Couldn't open {name}: {error}"
+// in the language the app shows.
+func ToastOpenAttachmentFailed(name string, error string) string {
+	return In(i18n.Locale()).ToastOpenAttachmentFailed(name, error)
+}
+
+// ToastOpenAttachmentFailed says "Couldn't open {name}: {error}"
+// in the language of msgs.
+func (msgs Messages) ToastOpenAttachmentFailed(name string, error string) string {
+	return Catalog.Format(msgs.locale, "toastOpenAttachmentFailed", map[string]any{"name": name, "error": error})
 }
 
 // ToastOpenDraftFailed says "Couldn't open the draft: {error}"

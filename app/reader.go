@@ -2,6 +2,8 @@ package main
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -10,9 +12,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"courrier/app/locales"
 	courrier "courrier/mail"
@@ -383,20 +387,179 @@ func humanSize(n int64) string {
 // saveAttachment asks where to save a part, and fetches it unless the
 // message is stored whole (POP3).
 func (a *app) saveAttachment(m store.Message, at courrier.Attachment) {
-	// The name is the sender's: as a path it would choose the folder too.
-	a.saveMessage(m, locales.DialogSaveAttachment(), fileName(at.Filename), func(raw []byte) ([]byte, error) { return courrier.Part(raw, at.Part) })
+	a.saveMessage(m, locales.DialogSaveAttachment(), attachmentName(at.Filename), func(raw []byte) ([]byte, error) { return courrier.Part(raw, at.Part) })
 }
 
-// quarantine marks a file saved from mail as downloaded, so the system
-// checks it before it runs. It's best effort: a file system may not keep
-// the mark.
-func quarantine(path string) {
+// openAttachment writes a part to the attachments folder and opens it in
+// the system's app for its type. What isn't a known document is only
+// saved: a program run from mail is how most malware starts, and a
+// warning before it is clicked through by habit.
+func (a *app) openAttachment(m store.Message, at courrier.Attachment) {
+	name := attachmentName(at.Filename)
+	if a.openPath == nil || !canOpen(name) {
+		a.saveAttachment(m, at)
+		return
+	}
+
+	key := fmt.Sprint(m.ID, "/", at.Part)
+	if a.opening[key] { // clicked again while it's fetched
+		return
+	}
+
+	if a.opening == nil {
+		a.opening = map[string]bool{}
+	}
+
+	a.opening[key] = true
+	fetch, dir, open, update := a.rawFetcher(m), a.attDir, a.openPath, a.update
+	go fetch(func(raw []byte, err error) {
+		var path string
+		if err == nil {
+			var data []byte
+			if data, err = courrier.Part(raw, at.Part); err == nil {
+				path, err = writeAttachment(dir, name, data)
+			}
+		}
+
+		if err == nil {
+			err = open(path)
+		}
+
+		update(func() {
+			delete(a.opening, key)
+			if err != nil {
+				a.toast = locales.ToastOpenAttachmentFailed(name, err.Error())
+			}
+		})
+	})
+}
+
+// attachmentName makes a part's file name, which the sender chose, safe to
+// write: its last element only, without what a system refuses or what
+// hides the real extension, and never empty.
+func attachmentName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) { // right-to-left overrides, zero-width spaces
+			return -1
+		}
+		return r
+	}, fileName(s[strings.LastIndexAny(s, `/\`)+1:]))
+
+	// Windows drops the dots and spaces at the end, which would hide the real extension.
+	if s = strings.Trim(s, " ."); s == "" {
+		return "attachment"
+	}
+
+	return s
+}
+
+// opensSafely lists the types Open hands to the system: documents, images,
+// audio and video, whose usual apps run no code from the file. The rest,
+// and names with no extension, which some systems type by their content,
+// are only saved: a list of what runs code is never complete. Left out on
+// purpose: Word, Excel and PowerPoint's older and macro formats, which
+// carry macros, and HTML, SVG and XML, which a browser opens with scripts.
+var opensSafely = strings.Fields(`
+	.pdf .txt .md .csv .rtf .docx .xlsx .pptx .odt .ods .odp .odg .pages .numbers .key
+	.png .jpg .jpeg .gif .webp .heic .heif .avif .bmp .tif .tiff
+	.mp3 .m4a .aac .wav .flac .ogg .opus .mp4 .m4v .mov .webm .mkv .avi`)
+
+// canOpen tells whether Open may hand a file named name to the system.
+func canOpen(name string) bool {
+	return slices.Contains(opensSafely, strings.ToLower(filepath.Ext(name)))
+}
+
+// writeAttachment writes a part, marked as downloaded, to a folder of dir
+// named by its content, for the system to open, and returns its path. A
+// part written there already is opened as it is: an app may have it open.
+func writeAttachment(dir, name string, data []byte) (string, error) {
+	sum := sha256.Sum256(data)
+	sub := filepath.Join(dir, hex.EncodeToString(sum[:16])) // not by message: SQLite reuses a deleted one's ID
+	path := filepath.Join(sub, name)
+	if filepath.Dir(path) != sub || !filepath.IsLocal(name) { // a path, or a device name on Windows
+		return "", fmt.Errorf("unsafe file name %q", name)
+	}
+
+	if err := os.MkdirAll(sub, 0o700); err != nil {
+		return "", err
+	}
+
+	now := time.Now()
+	os.Chtimes(sub, now, now) // opened again: kept from the sweep a day more
+
+	if _, err := os.Stat(path); err == nil {
+		return path, nil
+	}
+
+	// Written whole and marked under another name first, so the name never
+	// shows a partial or unmarked file.
+	f, err := os.CreateTemp(sub, ".open-*")
+	if err != nil {
+		return "", err
+	}
+
+	defer os.Remove(f.Name()) // there still only if renaming failed
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+
+	if err == nil {
+		err = quarantine(f.Name())
+	}
+
+	if err == nil { // read-only, as an app's edits saved here would be swept: it asks to save elsewhere
+		err = os.Chmod(f.Name(), 0o400)
+	}
+
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+
+	if err != nil {
+		return "", err
+	}
+
+	return path, nil
+}
+
+// sweepAttachments deletes what openAttachment wrote once a day passes
+// with no change to its folder or to a file in it.
+func sweepAttachments(dir string, now time.Time) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		sub := filepath.Join(dir, e.Name())
+		files, _ := os.ReadDir(sub)
+		var last time.Time
+		for _, f := range append(files, e) {
+			if info, err := f.Info(); err == nil && info.ModTime().After(last) {
+				last = info.ModTime()
+			}
+		}
+
+		if !last.IsZero() && now.Sub(last) > 24*time.Hour {
+			os.RemoveAll(sub)
+		}
+	}
+}
+
+// quarantine marks a file from mail as downloaded, so the system checks it
+// before it runs and Office opens it in Protected View. Linux has no such
+// mark.
+func quarantine(path string) error {
+	var err error
 	switch runtime.GOOS {
 	case "darwin":
-		exec.Command("/usr/bin/xattr", "-w", "com.apple.quarantine", fmt.Sprintf("0081;%x;Courrier;", time.Now().Unix()), path).Run()
+		err = exec.Command("/usr/bin/xattr", "-w", "com.apple.quarantine", fmt.Sprintf("0081;%x;Courrier;", time.Now().Unix()), path).Run()
 	case "windows":
-		os.WriteFile(path+":Zone.Identifier", []byte("[ZoneTransfer]\r\nZoneId=3\r\n"), 0o644)
+		err = os.WriteFile(path+":Zone.Identifier", []byte("[ZoneTransfer]\r\nZoneId=3\r\n"), 0o644)
 	}
+
+	if err != nil {
+		return fmt.Errorf("can't mark it as downloaded: %w", err)
+	}
+
+	return nil
 }
 
 // saveEML saves a message whole, as a .eml file.
@@ -423,8 +586,7 @@ func (a *app) saveMessage(m store.Message, title, name string, part func(raw []b
 		return
 	}
 
-	s := a.syncer(m.AccountID)
-	st, update, saveFile := a.st, a.update, a.saveFile
+	fetch, update, saveFile := a.rawFetcher(m), a.update, a.saveFile
 	report := func(msg string) { update(func() { a.toast = msg }) }
 	go func() {
 		path, err := saveFile(title, name)
@@ -444,7 +606,7 @@ func (a *app) saveMessage(m store.Message, title, name string, part func(raw []b
 			}
 
 			if err == nil {
-				quarantine(path)
+				quarantine(path) // a saved file stays without it: its file system may not keep marks
 			}
 
 			if err != nil {
@@ -453,12 +615,21 @@ func (a *app) saveMessage(m store.Message, title, name string, part func(raw []b
 				report(locales.ToastSaved(filepath.Base(path)))
 			}
 		}
-		if raw, err := st.Raw(m.ID); err == nil {
-			write(raw, nil)
-		} else if s == nil {
-			write(nil, errors.New(locales.ErrNotConnected()))
-		} else {
-			s.Raw(m.Path, m.UID, write)
-		}
+		fetch(write)
 	}()
+}
+
+// rawFetcher returns how to get m whole, off the UI thread: from the cache
+// when it keeps it whole, else from the server.
+func (a *app) rawFetcher(m store.Message) func(done func(raw []byte, err error)) {
+	st, s := a.st, a.syncer(m.AccountID)
+	return func(done func(raw []byte, err error)) {
+		if raw, err := st.Raw(m.ID); err == nil {
+			done(raw, nil)
+		} else if s == nil {
+			done(nil, errors.New(locales.ErrNotConnected()))
+		} else {
+			s.Raw(m.Path, m.UID, done)
+		}
+	}
 }
