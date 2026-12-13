@@ -87,17 +87,20 @@ WHERE f.account_id = ? AND m.message_id = ? ORDER BY f.special = 'sent' DESC, m.
 	return m, !replied, s.CancelReminder(r.AccountID, r.MessageID)
 }
 
-// replied tells whether m's conversation has a message dated after m
-// from an address that isn't one of my accounts' or identities'.
+// replied tells whether m's conversation has a message that answers m,
+// naming it in its references, from an address that isn't one of my
+// accounts' or identities'. Mail that only shares its subject doesn't.
+// shortcut: mail cached before refs were kept, or put back by an undo, names
+// nothing; a backfill from the server would fix it if that matters.
 func (s *Store) replied(m Message) (bool, error) {
 	if m.Thread == 0 {
 		return false, nil
 	}
 
 	rows, err := s.db.Query(ctx, `SELECT EXISTS (SELECT 1 FROM messages m JOIN folders f ON f.id = m.folder_id
-WHERE f.account_id = ? AND m.thread_id = ? AND m.date > ? AND m.from_addr != ''
+WHERE f.account_id = ? AND m.thread_id = ? AND m.from_addr != '' AND EXISTS (SELECT 1 FROM json_each(m.refs) WHERE value = ?)
   AND lower(m.from_addr) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities))`,
-		m.AccountID, m.Thread, m.Date.Unix())
+		m.AccountID, m.Thread, m.MessageID)
 	if err != nil {
 		return false, err
 	}

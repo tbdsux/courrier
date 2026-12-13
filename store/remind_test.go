@@ -20,6 +20,7 @@ func TestFollowUp(t *testing.T) {
 		{"no reply", nil, true},
 		{"a reply", []mail.Header{from(2, "r@x", "Bob@Example.com", 2000, "b@x", "s@x")}, false},
 		{"only mine since", []mail.Header{from(2, "r@x", "A@example.com", 2000, "s@x"), from(3, "q@x", "me@alias.example", 3000, "s@x")}, true},
+		{"same subject, not an answer", []mail.Header{from(2, "v@x", "billing@vendor.example", 2000)}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, _ := open(t)
