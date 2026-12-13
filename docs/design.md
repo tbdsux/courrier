@@ -115,8 +115,9 @@ dark themes too.
 
 - **Attachments**: a document's chip opens it in the system's app for its
   type, with Save beside it. Only documents, images, audio and video open
-  (`opensSafely`); anything else is only saved. What opens is written to `attachments` in the app's cache folder
-  and swept after a day.
+  (`opensSafely`); anything else is only saved. What opens is written,
+  read-only, to `attachments` in the app's cache folder, and swept once a
+  day passes without it opened or changed.
 - **Optimistic actions** update the list at once; failures show as a
   notice and stay queued for retry. A move or delete shows an Undo toast;
   it can be undone for 10 minutes.

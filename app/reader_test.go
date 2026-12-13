@@ -90,6 +90,10 @@ func TestWriteAttachmentStaysInItsFolder(t *testing.T) {
 		t.Errorf("wrote %q", b)
 	}
 
+	if fi, _ := os.Stat(path); fi.Mode().Perm()&0o222 != 0 { // an app saving its edits here would lose them to the sweep
+		t.Errorf("writable: %v", fi.Mode())
+	}
+
 	if leftover, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".open-*")); len(leftover) > 0 {
 		t.Errorf("left %v", leftover)
 	}
@@ -125,8 +129,11 @@ func TestSweepAttachments(t *testing.T) {
 	dir := t.TempDir()
 	old, _ := writeAttachment(dir, "old.pdf", []byte("old"))
 	recent, _ := writeAttachment(dir, "new.pdf", []byte("new"))
+	edited, _ := writeAttachment(dir, "edited.pdf", []byte("edited"))
 	then := time.Now().Add(-25 * time.Hour)
-	os.Chtimes(filepath.Dir(old), then, then)
+	for _, path := range []string{old, filepath.Dir(old), filepath.Dir(edited)} {
+		os.Chtimes(path, then, then)
+	}
 
 	sweepAttachments(dir, time.Now())
 
@@ -136,6 +143,11 @@ func TestSweepAttachments(t *testing.T) {
 
 	if _, err := os.Stat(recent); err != nil {
 		t.Errorf("swept a new attachment: %v", err)
+	}
+
+	// An app's edit changes the file, not its folder.
+	if _, err := os.Stat(edited); err != nil {
+		t.Errorf("swept an attachment edited just now: %v", err)
 	}
 }
 

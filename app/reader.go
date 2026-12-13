@@ -508,6 +508,10 @@ func writeAttachment(dir, name string, data []byte) (string, error) {
 		err = quarantine(f.Name())
 	}
 
+	if err == nil { // read-only, as an app's edits saved here would be swept: it asks to save elsewhere
+		err = os.Chmod(f.Name(), 0o400)
+	}
+
 	if err == nil {
 		err = os.Rename(f.Name(), path)
 	}
@@ -519,12 +523,22 @@ func writeAttachment(dir, name string, data []byte) (string, error) {
 	return path, nil
 }
 
-// sweepAttachments deletes what openAttachment wrote over a day ago.
+// sweepAttachments deletes what openAttachment wrote once a day passes
+// with no change to its folder or to a file in it.
 func sweepAttachments(dir string, now time.Time) {
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
-		if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > 24*time.Hour {
-			os.RemoveAll(filepath.Join(dir, e.Name()))
+		sub := filepath.Join(dir, e.Name())
+		files, _ := os.ReadDir(sub)
+		var last time.Time
+		for _, f := range append(files, e) {
+			if info, err := f.Info(); err == nil && info.ModTime().After(last) {
+				last = info.ModTime()
+			}
+		}
+
+		if !last.IsZero() && now.Sub(last) > 24*time.Hour {
+			os.RemoveAll(sub)
 		}
 	}
 }
