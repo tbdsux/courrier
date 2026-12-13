@@ -30,24 +30,40 @@ func TestAttachmentName(t *testing.T) {
 	}
 }
 
-func TestRiskyType(t *testing.T) {
+// Open takes only what's known to be a document: what runs code, opens in
+// a browser or has no known type is only saved.
+func TestCanOpen(t *testing.T) {
 	for name, want := range map[string]bool{
-		"setup.EXE":       true,
-		"invoice.pdf.exe": true,
-		"run.sh":          true,
-		"Installer.dmg":   true,
-		"photos.iso":      true,
-		"report.pdf":      false,
-		"notes.txt":       false,
-		"README":          false,
-		"exe":             false,
+		"report.PDF":           true,
+		"photo.jpeg":           true,
+		"budget.xlsx":          true,
+		"call.m4a":             true,
+		"setup.exe":            false,
+		"invoice.pdf.exe":      false,
+		"run.sh":               false,
+		"Installer.dmg":        false,
+		"link.inetloc":         false,
+		"x.fileloc":            false,
+		"disk.sparseimage":     false,
+		"profile.mobileconfig": false,
+		"meeting.rdp":          false,
+		"app.appref-ms":        false,
+		"x.settingcontent-ms":  false,
+		"page.html":            false,
+		"logo.svg":             false,
+		"saved.mhtml":          false,
+		"feed.xml":             false,
+		"macros.docm":          false,
+		"old.xls":              false,
+		"attachment":           false,
+		"invoice.dat":          false,
 	} {
-		if got := riskyType(name); got != want {
-			t.Errorf("riskyType(%q) = %v", name, got)
+		if got := canOpen(name); got != want {
+			t.Errorf("canOpen(%q) = %v", name, got)
 		}
 	}
 
-	if !riskyType(attachmentName("evil.exe.")) {
+	if canOpen(attachmentName("evil.exe.")) {
 		t.Error("a trailing dot hides .exe")
 	}
 }

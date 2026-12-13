@@ -389,12 +389,12 @@ func (a *app) saveAttachment(m store.Message, at courrier.Attachment) {
 }
 
 // openAttachment writes a part to the attachments folder and opens it in
-// the system's app for its type. What could run code is only saved: a
-// program run from mail is how most malware starts, and a warning before
-// it is clicked through by habit.
+// the system's app for its type. What isn't a known document is only
+// saved: a program run from mail is how most malware starts, and a
+// warning before it is clicked through by habit.
 func (a *app) openAttachment(m store.Message, at courrier.Attachment) {
 	name := attachmentName(at.Filename)
-	if a.openPath == nil || riskyType(name) {
+	if a.openPath == nil || !canOpen(name) {
 		a.saveAttachment(m, at)
 		return
 	}
@@ -431,7 +431,7 @@ func attachmentName(s string) string {
 		return r
 	}, fileName(s[strings.LastIndexAny(s, `/\`)+1:]))
 
-	// Windows drops the dots and spaces at the end, which would hide ".exe." from riskyType.
+	// Windows drops the dots and spaces at the end, which would hide the real extension.
 	if s = strings.Trim(s, " ."); s == "" {
 		return "attachment"
 	}
@@ -439,20 +439,20 @@ func attachmentName(s string) string {
 	return s
 }
 
-// runsCode lists the file types that run code when opened rather than show a
-// document: programs, scripts, installers, shortcuts and the disk images
-// that carry them. A list can't be complete: what slips past still has
-// the quarantine mark, which makes the system check it.
-var runsCode = strings.Fields(`
-	.exe .com .scr .pif .cpl .msi .msp .msix .appx .appinstaller .application .gadget .xll
-	.bat .cmd .ps1 .psm1 .vbs .vbe .js .jse .wsf .wsh .hta .msc .reg .inf .chm .py .pyw
-	.lnk .url .scf .webloc .iso .img .vhd .vhdx .jar
-	.app .command .tool .terminal .workflow .action .pkg .mpkg .dmg
-	.sh .run .desktop .appimage .deb .rpm .snap .flatpakref`)
+// opensSafely lists the types Open hands to the system: documents, images,
+// audio and video, whose usual apps run no code from the file. The rest,
+// and names with no extension, which some systems type by their content,
+// are only saved: a list of what runs code is never complete. Left out on
+// purpose: Word, Excel and PowerPoint's older and macro formats, which
+// carry macros, and HTML, SVG and XML, which a browser opens with scripts.
+var opensSafely = strings.Fields(`
+	.pdf .txt .md .csv .rtf .docx .xlsx .pptx .odt .ods .odp .odg .pages .numbers .key
+	.png .jpg .jpeg .gif .webp .heic .heif .avif .bmp .tif .tiff
+	.mp3 .m4a .aac .wav .flac .ogg .opus .mp4 .m4v .mov .webm .mkv .avi`)
 
-// riskyType tells whether opening a file named name could run code.
-func riskyType(name string) bool {
-	return slices.Contains(runsCode, strings.ToLower(filepath.Ext(name)))
+// canOpen tells whether Open may hand a file named name to the system.
+func canOpen(name string) bool {
+	return slices.Contains(opensSafely, strings.ToLower(filepath.Ext(name)))
 }
 
 // writeAttachment writes a part to a folder of its own in dir, for the

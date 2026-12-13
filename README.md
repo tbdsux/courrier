@@ -21,7 +21,7 @@ show HTML mail in a sandbox (no scripts, no remote images unless you allow them)
 - **Three panes**: folders, message list, message. A unified inbox and a
   flagged view across all accounts. The sidebar lists every account, the
   unified mailboxes, unread or favorite folders, or a single account. HTML mail, and
-  attachments to open in their app or save (programs can only be saved).
+  attachments to save, or to open in their app when they're documents or media.
 - **Works offline**: mail is cached locally. Read, flag, archive, delete and
   move without a connection; actions and sent mail go out once you're back
   online. Drafts survive a crash or a quit.
