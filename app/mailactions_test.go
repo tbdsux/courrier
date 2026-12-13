@@ -556,6 +556,46 @@ func TestMuteConversation(t *testing.T) {
 	}
 }
 
+// Unmuting the conversation open, which takes its banner away, leaves the
+// reply under it as it was: focused, with what's typed.
+func TestUnmuteKeepsReply(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	must := func(err error) {
+		t.Helper()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	must(st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 4, FromName: "Eve", FromAddr: "eve@example.com", MessageID: "trip@x", Subject: "Trip", Date: time.Now()}}))
+	trip, _, err := st.MessageByUID(acc, "INBOX", 4)
+	must(err)
+	_, err = st.Mute([]int64{trip.Thread})
+	must(err)
+	a.reloadMail()
+	tt.Frame()
+	click(t, tt, 0, "Trip")
+	a.respond("reply")
+	tt.Frame()
+	must(tt.Click("Message"))
+	tt.Type("X")
+	tt.Frame()
+
+	if !tt.HasText("You muted this conversation") {
+		t.Fatalf("no banner: %v", tt.Texts())
+	}
+
+	a.unmute(a.cur.thread)
+	tt.Frame()
+	tt.Type("Y")
+	tt.Frame()
+
+	if s := a.reply.doc.Text().String(); tt.HasText("You muted this conversation") || !strings.Contains(s, "XY") || !tt.Focused("Message") {
+		t.Fatalf("after unmuting: text %q, focused %v", s, tt.Focused("Message"))
+	}
+}
+
 // Muting a message archives its whole conversation's Inbox mail, the list
 // showing messages, not conversations.
 func TestMuteArchivesConversation(t *testing.T) {

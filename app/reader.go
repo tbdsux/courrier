@@ -209,8 +209,12 @@ func (a *app) messageView(c *ui.Context, narrow bool) {
 		}
 
 		ui.Divider(c)
-		a.unsubscribeBanner(c, r)
-		a.muteBanner(c, r)
+
+		// One slot for banners that come and go, so the reply below keeps its state.
+		ui.Column(c).Children(func() {
+			a.unsubscribeBanner(c, r)
+			a.muteBanner(c, r)
+		})
 		a.reminderNote(c, r)
 
 		if cm := a.reply; cm != nil && a.replyTo == r.thread[0].ID {
