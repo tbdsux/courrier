@@ -78,7 +78,8 @@ back to where it was, unread.
 
 Blocking a sender makes a rule for its account, "Block <address>", that
 matches `from:<address>` (that address alone) and moves its mail to Junk,
-without a notification. Unblocking deletes it.
+without a notification. It runs first, so no other rule moves that mail
+elsewhere. Unblocking deletes it.
 
 ## Storage and secrets
 

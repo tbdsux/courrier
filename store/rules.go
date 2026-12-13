@@ -105,7 +105,7 @@ func Blocker(rules []Rule, account int64, addr string) (Rule, bool) {
 
 // Block sends account's mail from addr to Junk, without a notification,
 // from now on: it enables the rule that does, made under name when there
-// is none.
+// is none, and runs it first.
 func (s *Store) Block(account int64, addr, name string) (Rule, error) {
 	if !Blockable(addr) {
 		return Rule{}, fmt.Errorf("can't block %q", addr)
@@ -122,8 +122,19 @@ func (s *Store) Block(account int64, addr, name string) (Rule, error) {
 	}
 
 	r.Enabled = true
+	if err := s.SaveRule(&r); err != nil {
+		return Rule{}, err
+	}
 
-	return r, s.SaveRule(&r)
+	// First, so no rule before it moves the mail elsewhere.
+	ids := []int64{r.ID}
+	for _, x := range rs {
+		if x.ID != r.ID {
+			ids = append(ids, x.ID)
+		}
+	}
+
+	return r, s.SetRuleOrder(ids)
 }
 
 func (s *Store) DeleteRule(id int64) error {

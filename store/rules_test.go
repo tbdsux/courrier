@@ -154,6 +154,38 @@ func TestBlock(t *testing.T) {
 	}
 }
 
+func TestBlockFirst(t *testing.T) {
+	s, _ := open(t)
+	acc, _ := imapInbox(t, s, 0)
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}, {Path: "Spam", Special: "junk", UIDValidity: 1}}))
+	deals := Rule{Name: "Deals", Query: "from:x.com", Actions: []RuleAction{{Op: "archive"}}, Enabled: true}
+	must(t, s.SaveRule(&deals))
+	r, err := s.Block(acc, "spam@x.com", "Block spam@x.com")
+	must(t, err)
+
+	// Turned on again, it goes first again, before a rule made since.
+	r.Enabled = false
+	must(t, s.SaveRule(&r))
+	later := Rule{Name: "Later", Query: "from:spam", Actions: []RuleAction{{Op: "delete"}}, Enabled: true}
+	must(t, s.SaveRule(&later))
+	_, err = s.Block(acc, "spam@x.com", "Block spam@x.com")
+	must(t, err)
+
+	rs, _ := s.Rules()
+	if len(rs) != 3 || rs[0].ID != r.ID || rs[1].ID != deals.ID || rs[2].ID != later.ID {
+		t.Fatalf("rules %+v", rs)
+	}
+
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{{UID: 1, FromAddr: "spam@x.com", Subject: "Buy now", Date: time.Unix(1001, 0)}}))
+	ms, _ := s.Messages(folderNamed(t, s, "INBOX").ID, 10)
+	_, _, err = s.ApplyRules(ms, rs)
+	must(t, err)
+
+	if as := actions(t, s, acc); len(as) != 1 || as[0].Dest != "Spam" {
+		t.Errorf("queued %+v", as)
+	}
+}
+
 func TestBlockOddAddress(t *testing.T) {
 	s, _ := open(t)
 	acc, _ := imapInbox(t, s, 0)
