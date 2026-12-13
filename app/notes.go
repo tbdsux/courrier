@@ -177,8 +177,8 @@ func (r *reader) pageNotes(sb *strings.Builder, m store.Message, b courrier.Body
 
 		fmt.Fprintf(sb, `<div class="%s"><span>%s</span>`, class, html.EscapeString(n.text))
 
-		if n.rsvp && b.Invite.Attendee(r.mine) != "" {
-			sent := r.answers[rsvpPref(*b.Invite)]
+		if at := r.attendee(m, b.Invite); n.rsvp && at != "" {
+			sent := r.answers[rsvpPref(*b.Invite, at)]
 			if sent != "" {
 				fmt.Fprintf(sb, `<span class="rsvp">%s</span>`, html.EscapeString(locales.InviteAnswered(sent)))
 			}
@@ -209,8 +209,8 @@ func (a *app) cardNotes(c *ui.Context, r *reader, m store.Message, b courrier.Bo
 		ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Center).Padding(6, 12).Radius(8).Background(color.Alpha(0.12)).Children(func() {
 			ui.Text(c, n.text).Wrap().Grow(1).Shrink(1)
 
-			if n.rsvp && b.Invite.Attendee(r.mine) != "" {
-				a.rsvpButtons(c, r, m, *b.Invite)
+			if at := r.attendee(m, b.Invite); n.rsvp && at != "" {
+				a.rsvpButtons(c, r, m, r.answers[rsvpPref(*b.Invite, at)])
 			}
 		})
 	}
@@ -230,15 +230,36 @@ func rsvpLabel(partstat string) string {
 	return locales.InviteDecline()
 }
 
-// rsvpPref is the preference keeping my answer to inv: to this version
-// (SEQUENCE) of the event, or of the occurrence it is.
-func rsvpPref(inv courrier.Invite) string {
-	return "rsvp:" + inv.UID + " " + strconv.Itoa(inv.Sequence) + " " + inv.RecurrenceID
+// rsvpPref is the preference keeping my answer to inv, as attendee: to
+// this version (SEQUENCE) of the event, or of the occurrence it is.
+func rsvpPref(inv courrier.Invite, attendee string) string {
+	return "rsvp:" + inv.UID + " " + strconv.Itoa(inv.Sequence) + " " + inv.RecurrenceID + " " + strings.ToLower(attendee)
 }
 
-// rsvpButtons answers m's invite, inv, the answer sent shown chosen.
-func (a *app) rsvpButtons(c *ui.Context, r *reader, m store.Message, inv courrier.Invite) {
-	sent := r.answers[rsvpPref(inv)]
+// attendee is the address of mine that m's invite, inv, invites: of m's
+// account first, which answers it.
+func (r *reader) attendee(m store.Message, inv *courrier.Invite) string {
+	if inv == nil {
+		return ""
+	}
+
+	return cmp.Or(inv.Attendee(r.mineIn[m.AccountID]), inv.Attendee(r.mine))
+}
+
+// myAddrsIn are my addresses, by account.
+func (a *app) myAddrsIn() map[int64][]string {
+	out := map[int64][]string{}
+	for _, acc := range a.accounts {
+		for _, id := range a.identsOf(acc) {
+			out[acc.ID] = append(out[acc.ID], id.Email)
+		}
+	}
+
+	return out
+}
+
+// rsvpButtons answers m's invite, the answer sent shown chosen.
+func (a *app) rsvpButtons(c *ui.Context, r *reader, m store.Message, sent string) {
 	if sent != "" {
 		ui.Text(c, locales.InviteAnswered(sent)).FontSize(12).TextColor(c.Theme().TextMuted).SingleLine()
 	}
@@ -264,15 +285,15 @@ func (a *app) rsvpButtons(c *ui.Context, r *reader, m store.Message, inv courrie
 // mail, and keeps it to show.
 func (a *app) answerInvite(r *reader, m store.Message, partstat string) {
 	inv := r.bodies[m.ID].Invite
-	if inv == nil || r.answers[rsvpPref(*inv)] == partstat {
+	me := r.attendee(m, inv)
+	if me == "" || r.answers[rsvpPref(*inv, me)] == partstat {
 		return
 	}
 
-	me := inv.Attendee(r.mine)
 	var from store.Identity // of m's account, else another's
 	for _, acc := range a.accounts {
 		for _, id := range a.identsOf(acc) {
-			if me != "" && strings.EqualFold(id.Email, me) && (from.Email == "" || id.AccountID == m.AccountID) {
+			if strings.EqualFold(id.Email, me) && (from.Email == "" || id.AccountID == m.AccountID) {
 				from = id
 			}
 		}
@@ -290,7 +311,7 @@ func (a *app) answerInvite(r *reader, m store.Message, partstat string) {
 	}
 
 	if err == nil {
-		err = a.st.SetPref(rsvpPref(*inv), partstat)
+		err = a.st.SetPref(rsvpPref(*inv, me), partstat)
 	}
 
 	if err != nil {
@@ -298,7 +319,7 @@ func (a *app) answerInvite(r *reader, m store.Message, partstat string) {
 		return
 	}
 
-	r.answers[rsvpPref(*inv)] = partstat
+	r.answers[rsvpPref(*inv, me)] = partstat
 
 	if s := a.syncer(from.AccountID); s != nil {
 		s.SendNow()

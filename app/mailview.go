@@ -45,8 +45,10 @@ type reader struct {
 	// Left the mailing list, or leaving it, with one click.
 	unsubscribed bool
 	guessed      map[int64]string // unsubscribe links found in bodies read so far, "" for none
-	// My answers to invites, by rsvpPref.
+	// My answers to invites, by rsvpPref, and my addresses by account,
+	// which answer them.
 	answers map[string]string
+	mineIn  map[int64][]string
 	// All the header fields, fetched when shown.
 	fields     []courrier.Field
 	fieldsBusy bool
@@ -435,7 +437,8 @@ func (a *app) openMessage(m store.Message) {
 	}
 
 	r := &reader{thread: thread, bodies: map[int64]courrier.Body{}, open: map[int64]bool{}, quotes: map[int64]bool{},
-		wasSeen: map[int64]bool{}, asked: map[int64]bool{}, remote: a.set.RemoteImages, mine: a.myAddrs(), answers: map[string]string{}}
+		wasSeen: map[int64]bool{}, asked: map[int64]bool{}, remote: a.set.RemoteImages, mine: a.myAddrs(), answers: map[string]string{},
+		mineIn: a.myAddrsIn()}
 	r.m = thread[len(thread)-1] // the newest, else the newest unread
 	for _, x := range thread {
 		r.wasSeen[x.ID] = x.Seen
@@ -486,8 +489,8 @@ func (a *app) loadBodies(r *reader) {
 		if m.HasBody {
 			r.bodies[m.ID] = b
 
-			if inv := b.Invite; inv != nil && inv.Attendee(r.mine) != "" {
-				r.answers[rsvpPref(*inv)] = a.st.Pref(rsvpPref(*inv))
+			if at := r.attendee(m, b.Invite); at != "" {
+				r.answers[rsvpPref(*b.Invite, at)] = a.st.Pref(rsvpPref(*b.Invite, at))
 			}
 
 			if hasRemote(b.HTML) {
