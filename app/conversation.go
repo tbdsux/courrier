@@ -786,7 +786,9 @@ func (r *reader) pageCard(sb *strings.Builder, i int) {
 		}
 
 		// The chip opens a document, with Save beside it; a program it only saves.
-		link := func(act string) string { return fmt.Sprintf("courrier://%s/%d?part=%s", act, m.ID, url.QueryEscape(at.Part)) }
+		link := func(act string) string {
+			return fmt.Sprintf("courrier://%s/%d?part=%s", act, m.ID, url.QueryEscape(at.Part))
+		}
 		chip := fmt.Sprintf("📎 %s · %s", esc(at.Filename), humanSize(at.Size))
 		if riskyType(attachmentName(at.Filename)) {
 			atts = append(atts, fmt.Sprintf(`<a href="%s">%s</a>`, link("save"), chip))
