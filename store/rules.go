@@ -2,6 +2,9 @@ package store
 
 import (
 	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
 
 	"courrier/mail"
 
@@ -22,8 +25,8 @@ CREATE TABLE IF NOT EXISTS rules (
 )`
 
 // RuleAction is one thing a rule does: "move" (to Folder, a path of the
-// message's account), "archive", "delete", "read", "flag" or "quiet" (no
-// notification).
+// message's account), "archive", "delete", "junk", "read", "flag" or
+// "quiet" (no notification). A rule skips an op it doesn't know.
 type RuleAction struct {
 	Op     string `json:"op"`
 	Folder string `json:"folder,omitempty"`
@@ -73,6 +76,73 @@ func (s *Store) SaveRule(r *Rule) error {
 	return err
 }
 
+// BlockQuery is the query of the rule that blocks addr: that sender alone.
+func BlockQuery(addr string) string { return "from:<" + strings.ToLower(addr) + ">" }
+
+// Blockable reports whether BlockQuery(addr) matches addr alone: not when
+// a space or quote in it would make it other words.
+func Blockable(addr string) bool {
+	from := mail.ParseQuery(BlockQuery(addr)).From
+	if len(from) != 1 {
+		return false
+	}
+
+	s, ok := mail.Sender(from[0])
+
+	return ok && s == strings.ToLower(addr)
+}
+
+// Blockers are the rules of rules that send account's mail from addr to
+// Junk, the enabled ones first.
+func Blockers(rules []Rule, account int64, addr string) []Rule {
+	var on, off []Rule
+	for _, r := range rules {
+		if (r.AccountID == account || r.AccountID == 0) && strings.EqualFold(r.Query, BlockQuery(addr)) && slices.Contains(r.Actions, RuleAction{Op: "junk"}) {
+			if r.Enabled {
+				on = append(on, r)
+			} else {
+				off = append(off, r)
+			}
+		}
+	}
+
+	return append(on, off...)
+}
+
+// Block sends account's mail from addr to Junk, without a notification,
+// from now on: it enables the rule that does, made under name when there
+// is none, and runs it first.
+func (s *Store) Block(account int64, addr, name string) (Rule, error) {
+	if !Blockable(addr) {
+		return Rule{}, fmt.Errorf("can't block %q", addr)
+	}
+
+	rs, err := s.Rules()
+	if err != nil {
+		return Rule{}, err
+	}
+
+	r := Rule{AccountID: account, Name: name, Query: BlockQuery(addr), Actions: []RuleAction{{Op: "quiet"}, {Op: "junk"}}}
+	if bs := Blockers(rs, account, addr); len(bs) > 0 {
+		r = bs[0]
+	}
+
+	r.Enabled = true
+	if err := s.SaveRule(&r); err != nil {
+		return Rule{}, err
+	}
+
+	// First, so no rule before it moves the mail elsewhere.
+	ids := []int64{r.ID}
+	for _, x := range rs {
+		if x.ID != r.ID {
+			ids = append(ids, x.ID)
+		}
+	}
+
+	return r, s.SetRuleOrder(ids)
+}
+
 func (s *Store) DeleteRule(id int64) error {
 	_, err := s.db.Execute(ctx, "DELETE FROM rules WHERE id = ?", id)
 	return err
@@ -91,7 +161,7 @@ func (s *Store) SetRuleOrder(ids []int64) error {
 
 // ApplyRules runs the enabled rules, in order, on ms: each that matches a
 // message does its actions, through the action queue, and one that moves
-// it (move, archive, delete) is its last. It returns the messages no rule
+// it (move, archive, delete, junk) is its last. It returns the messages no rule
 // kept quiet, as they are after the rules, and how many any rule matched.
 func (s *Store) ApplyRules(ms []Message, rules []Rule) (notify []Message, matched int, err error) {
 	type dest struct {
@@ -125,8 +195,8 @@ func (s *Store) ApplyRules(ms []Message, rules []Rule) (notify []Message, matche
 					flag, m.Flagged = append(flag, m.ID), true
 				case "quiet":
 					quiet = true
-				case "archive", "delete":
-					to = &dest{0, map[string]string{"archive": "archive", "delete": "trash"}[a.Op]}
+				case "archive", "delete", "junk":
+					to = &dest{0, map[string]string{"archive": "archive", "delete": "trash", "junk": "junk"}[a.Op]}
 
 				case "move":
 					rows, err := s.db.Query(ctx, "SELECT id FROM folders WHERE account_id = ? AND path = ? AND noselect = 0", m.AccountID, a.Folder)

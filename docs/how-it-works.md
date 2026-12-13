@@ -79,6 +79,11 @@ ordinary queued actions. Snooze moves a message to a "Snoozed" folder on the
 server and keeps the wake time locally; when it's due, the message moves
 back to where it was, unread.
 
+Blocking a sender makes a rule for its account, "Block <address>", that
+matches `from:<address>` (that address alone) and moves its mail to Junk,
+without a notification. It runs first, so no other rule moves that mail
+elsewhere. Unblocking deletes it.
+
 ## Storage and secrets
 
 - The database is `courrier.db` in the app's user-data folder

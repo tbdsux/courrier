@@ -55,6 +55,8 @@ func TestMatches(t *testing.T) {
 		{"has:attachment", true}, {"is:unread", true}, {"is:flagged", false},
 		{"from:bob subject:receipt is:unread", true}, {"from:bob subject:invoice", false},
 		{"RECEIPT", true}, {"subject:cafe", true}, {"subject:CAFÉ", true}, {"subject:cafè", true},
+		{"from:<bob@shop.example>", true}, {"from:<BOB@Shop.Example>", true}, {"from:<bob@shop>", false}, {"from:<ob@shop.example>", false},
+		{"from:<shop.example>", true}, {"from:<bob>", true}, // no address: words, as before
 	} {
 		if got := ParseQuery(c.q).Matches(h); got != c.want {
 			t.Errorf("%q: %v", c.q, got)
