@@ -61,18 +61,22 @@ func TestMute(t *testing.T) {
 		t.Errorf("muted %v, want %v", muted, want)
 	}
 
-	// The rules' pass reads, quiets and archives the Inbox's new replies;
-	// mine in Sent stays.
-	notify, matched, err := s.ApplyRules([]Message{in[4], in[5], in[6], sent[7]}, nil)
+	// The rules, run on the folder, leave muted mail.
+	if _, matched, err := s.ApplyRules([]Message{in[1], in[2], in[4], in[5]}, nil); err != nil || matched != 0 || len(actions(t, s, acc)) > 0 {
+		t.Fatalf("the rules matched %d, queued %v: %v", matched, actions(t, s, acc), err)
+	}
+
+	// New mail: the Inbox's replies are read and archived; mine in Sent stays.
+	rest, n, err := s.SortMuted([]Message{in[4], in[5], in[6], sent[7]})
 	must(t, err)
 
 	var told []uint32
-	for _, m := range notify {
+	for _, m := range rest {
 		told = append(told, m.UID)
 	}
 
-	if matched != 2 || !reflect.DeepEqual(told, []uint32{6, 7}) {
-		t.Errorf("matched %d, notify %v", matched, told)
+	if n != 2 || !reflect.DeepEqual(told, []uint32{6, 7}) {
+		t.Errorf("muted %d, left %v", n, told)
 	}
 
 	var left []uint32

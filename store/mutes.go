@@ -42,3 +42,42 @@ func (s *Store) Muted(ids []int64) (map[int64]bool, error) {
 
 	return out, nil
 }
+
+// SortMuted reads and archives the mail of ms, new from a sync, that is in
+// the Inbox in a muted conversation, and returns the rest and how many it
+// moved. Only new mail: the rules, run on a folder, leave muted mail.
+func (s *Store) SortMuted(ms []Message) (rest []Message, n int, err error) {
+	var ids []int64
+	for _, m := range ms {
+		ids = append(ids, m.ID)
+	}
+
+	muted, err := s.Muted(ids)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var out []int64
+	for _, m := range ms {
+		if muted[m.ID] && m.Special == "inbox" {
+			out = append(out, m.ID)
+		} else {
+			rest = append(rest, m)
+		}
+	}
+
+	if len(out) == 0 {
+		return rest, 0, nil
+	}
+
+	// The flag first: it is queued in the folder the messages leave.
+	if err := s.SetFlag(out, "seen", true); err != nil {
+		return nil, 0, err
+	}
+
+	if _, err := s.Move(out, 0, "archive"); err != nil {
+		return nil, 0, err
+	}
+
+	return rest, len(out), nil
+}

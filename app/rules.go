@@ -339,20 +339,24 @@ func (a *app) newMail(account int64, news []courrier.NewMail) []store.Message {
 	return ms
 }
 
-// sortNew runs the rules on new mail, muted conversations first, and
-// returns what is to notify.
+// sortNew archives the new replies of muted conversations, runs the rules
+// on the rest of new mail, and returns what is to notify.
 func (a *app) sortNew(ms []store.Message) []store.Message {
-	if len(ms) == 0 {
-		return ms
-	}
-
-	notify, matched, err := a.st.ApplyRules(ms, a.rules)
+	rest, muted, err := a.st.SortMuted(ms)
 	if err != nil {
-		a.toast = locales.ToastRunRulesFailed(err.Error())
-		return ms
+		a.toast = locales.ToastMuteFailed(err.Error())
+		rest = ms
 	}
 
-	if matched > 0 {
+	notify, matched := rest, 0
+	if len(rest) > 0 && len(a.rules) > 0 {
+		if notify, matched, err = a.st.ApplyRules(rest, a.rules); err != nil {
+			a.toast = locales.ToastRunRulesFailed(err.Error())
+			notify = rest
+		}
+	}
+
+	if muted+matched > 0 {
 		a.flush(ms)
 		a.reloadMail()
 	}

@@ -91,24 +91,12 @@ func (s *Store) SetRuleOrder(ids []int64) error {
 
 // ApplyRules runs the enabled rules, in order, on ms: each that matches a
 // message does its actions, through the action queue, and one that moves
-// it (move, archive, delete) is its last. Before them, a message of the
-// Inbox in a muted conversation is read, kept quiet and archived, as a
-// rule would. It returns the messages no rule kept quiet, as they are
-// after the rules, and how many any rule (or a mute) matched.
+// it (move, archive, delete) is its last. It returns the messages no rule
+// kept quiet, as they are after the rules, and how many any rule matched.
 func (s *Store) ApplyRules(ms []Message, rules []Rule) (notify []Message, matched int, err error) {
 	type dest struct {
 		folder  int64
 		special string
-	}
-
-	var ids []int64
-	for _, m := range ms {
-		ids = append(ids, m.ID)
-	}
-
-	muted, err := s.Muted(ids)
-	if err != nil {
-		return nil, 0, err
 	}
 
 	var read, flag []int64
@@ -116,17 +104,6 @@ func (s *Store) ApplyRules(ms []Message, rules []Rule) (notify []Message, matche
 	var order []dest // moves in the order first met
 	for _, m := range ms {
 		quiet, hit := false, false
-		if muted[m.ID] && m.Special == "inbox" {
-			to := dest{0, "archive"}
-			if _, ok := moves[to]; !ok {
-				order = append(order, to)
-			}
-
-			read, moves[to] = append(read, m.ID), append(moves[to], m.ID)
-			matched++
-			continue
-		}
-
 	rules:
 		for _, r := range rules {
 			if !r.Enabled || r.AccountID != 0 && r.AccountID != m.AccountID {
