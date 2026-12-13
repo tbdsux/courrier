@@ -129,6 +129,15 @@ func TestMuteAcrossAccounts(t *testing.T) {
 		t.Fatalf("muted %d of the other account's reply: %v", n, err)
 	}
 
+	// The same reply comes to the first: new there too.
+	must(t, s.AddHeaders(a1, "INBOX", []mail.Header{unread(2, "b@x", "Re: Plan", "a@x")}))
+	again, _, err := s.MessageByUID(a1, "INBOX", 2)
+	must(t, err)
+
+	if _, n, err := s.SortMuted([]Message{again}); err != nil || n != 1 {
+		t.Fatalf("muted %d of the reply's copy: %v", n, err)
+	}
+
 	must(t, s.Unmute([]int64{reply.Thread}))
 
 	if muted, err := s.Muted([]int64{first.ID}); err != nil || len(muted) > 0 {
@@ -158,5 +167,30 @@ func TestMuteNotByTopic(t *testing.T) {
 
 	if _, n, err := s.SortMuted([]Message{other}); err != nil || n != 0 {
 		t.Errorf("muted %d: %v", n, err)
+	}
+}
+
+// Mail of a muted conversation that comes back to the Inbox unread (moved
+// there, not junk, a snooze ending) isn't new: it stays.
+func TestMuteComeBack(t *testing.T) {
+	s, _ := open(t)
+	acc := account(t, s)
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}}))
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(1, "a@x", "Plan"), msg(2, "b@x", "Re: Plan", "a@x")}))
+
+	in := byUID(t, s, "INBOX")
+	must(t, s.Mute([]int64{in[1].Thread}))
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{unread(3, "c@x", "Re: Plan", "b@x")}))
+
+	if _, n, err := s.SortMuted([]Message{byUID(t, s, "INBOX")[3]}); err != nil || n != 1 {
+		t.Fatalf("muted %d of a new reply: %v", n, err)
+	}
+
+	// Back: b@x, muted with the conversation, and c@x, muted since.
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{unread(4, "b@x", "Re: Plan", "a@x"), unread(5, "c@x", "Re: Plan", "b@x")}))
+	in = byUID(t, s, "INBOX")
+
+	if _, n, err := s.SortMuted([]Message{in[4], in[5]}); err != nil || n != 0 {
+		t.Errorf("muted %d back in the Inbox: %v", n, err)
 	}
 }

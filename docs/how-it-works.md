@@ -72,12 +72,13 @@ send later, then stores a copy in Sent unless the server does that itself.
 
 Rules run in the app, on mail a sync reports as new, so only while courrier
 runs. They match header fields and the snippet, and their effects are
-ordinary queued actions. Before them, new Inbox mail of a muted
-conversation is marked read, archived and not notified, as a rule would.
-A mute keeps the Message-IDs the conversation had (`muted`), so a reply
-that names any of them is muted too, in any account. Snooze moves a
-message to a "Snoozed" folder on the server and keeps the wake time
-locally; when it's due, the message moves back to where it was, unread.
+ordinary queued actions. Before them, new replies in the Inbox to a muted
+conversation are marked read, archived and not notified: mail that names
+one of the Message-IDs the conversation had when muted (`muted`), in any
+account, and isn't one of them, so mail that comes back to the Inbox
+stays. Snooze moves a message to a "Snoozed" folder on the server and
+keeps the wake time locally; when it's due, the message moves back to
+where it was, unread.
 
 ## Storage and secrets
 

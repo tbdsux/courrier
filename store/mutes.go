@@ -3,10 +3,15 @@ package store
 // A muted conversation is kept as the Message-IDs thread_refs had for it
 // when it was muted: a reply naming any of them joins that conversation,
 // and so is muted too, whatever it merges into since. Message-IDs are the
-// same in every account, so a conversation that reaches two is muted in
-// both.
+// same in every account (account_id 0), so a conversation that reaches
+// two is muted in both. The replies muted since are kept with their
+// account, so that they stay once back in its Inbox.
 const mutedSchema = `;
-CREATE TABLE IF NOT EXISTS muted (ref TEXT PRIMARY KEY)`
+CREATE TABLE IF NOT EXISTS muted (
+  ref         TEXT NOT NULL,
+  account_id  INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (ref, account_id)
+)`
 
 // conversationRefs selects the Message-IDs of the conversations in the
 // JSON list ?1 (Message.Thread).
@@ -43,9 +48,10 @@ func (s *Store) Muted(ids []int64) (map[int64]bool, error) {
 
 // SortMuted reads and archives the replies of muted conversations among
 // ms, mail new from a sync, in the Inbox, and returns the rest and how
-// many it moved. A reply names a muted message: mail that joins the
-// conversation by its subject alone isn't one. Only new mail: the rules,
-// run on a folder, leave muted mail.
+// many it moved. A reply names a muted message, and isn't one: mail that
+// joins the conversation by its subject alone isn't one, nor mail that
+// comes back to the Inbox (moved there, not junk, a snooze ending). Only
+// new mail: the rules, run on a folder, leave muted mail.
 func (s *Store) SortMuted(ms []Message) (rest []Message, n int, err error) {
 	var ids []int64
 	for _, m := range ms {
@@ -54,8 +60,9 @@ func (s *Store) SortMuted(ms []Message) (rest []Message, n int, err error) {
 		}
 	}
 
-	rows, err := s.db.Query(ctx, `SELECT m.id FROM messages m WHERE m.id IN (SELECT value FROM json_each(?1))
-AND EXISTS (SELECT 1 FROM muted WHERE ref IN (SELECT '<' || value || '>' FROM json_each(m.refs)))`, jsonList(ids))
+	rows, err := s.db.Query(ctx, `SELECT m.id FROM messages m JOIN folders f ON f.id = m.folder_id WHERE m.id IN (SELECT value FROM json_each(?1))
+AND EXISTS (SELECT 1 FROM muted WHERE ref IN (SELECT '<' || value || '>' FROM json_each(m.refs)))
+AND NOT EXISTS (SELECT 1 FROM muted WHERE ref = '<' || m.message_id || '>' AND account_id IN (0, f.account_id))`, jsonList(ids))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -76,6 +83,12 @@ AND EXISTS (SELECT 1 FROM muted WHERE ref IN (SELECT '<' || value || '>' FROM js
 
 	if len(out) == 0 {
 		return rest, 0, nil
+	}
+
+	// Kept before the move takes them from the cache.
+	if _, err := s.db.Execute(ctx, `INSERT OR IGNORE INTO muted (ref, account_id)
+SELECT '<' || m.message_id || '>', f.account_id FROM messages m JOIN folders f ON f.id = m.folder_id WHERE m.id IN (SELECT value FROM json_each(?1)) AND m.message_id != ''`, jsonList(out)); err != nil {
+		return nil, 0, err
 	}
 
 	// The flag first: it is queued in the folder the messages leave.
