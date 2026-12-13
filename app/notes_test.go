@@ -433,12 +433,12 @@ func TestAnswerInvite(t *testing.T) {
 	}
 
 	a.answerInvite(r, m, "DECLINED")
-	a.answerInvite(r, m, "DECLINED") // already sent
+	a.answerInvite(r, m, "DECLINED") // again, as when the first was taken out of the outbox
 
 	var sb strings.Builder
 	r.pageNotes(&sb, m, b)
 
-	if out, _ = st.AllOutbox(); len(out) != 2 || !strings.Contains(sb.String(), `<a class="on" href="courrier://rsvp/`) ||
+	if out, _ = st.AllOutbox(); len(out) != 3 || !strings.Contains(sb.String(), `<a class="on" href="courrier://rsvp/`) ||
 		!strings.Contains(sb.String(), locales.InviteAnswered("DECLINED")) {
 		t.Errorf("%d sent, page %q", len(out), sb.String())
 	}

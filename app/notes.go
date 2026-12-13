@@ -282,11 +282,12 @@ func (a *app) rsvpButtons(c *ui.Context, r *reader, m store.Message, sent string
 
 // answerInvite sends my answer to m's invite, partstat ACCEPTED, TENTATIVE
 // or DECLINED, from the address it invites, through the outbox as any
-// mail, and keeps it to show.
+// mail, and keeps it to show. The answer shown may be sent again, as when
+// it was taken back out of the outbox.
 func (a *app) answerInvite(r *reader, m store.Message, partstat string) {
 	inv := r.bodies[m.ID].Invite
 	me := r.attendee(m, inv)
-	if me == "" || r.answers[rsvpPref(*inv, me)] == partstat {
+	if me == "" {
 		return
 	}
 
