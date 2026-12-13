@@ -5,9 +5,11 @@ import "errors"
 // A muted conversation is kept as the Message-IDs thread_refs had for it
 // when it was muted: a reply naming any of them joins that conversation,
 // and so is muted too, whatever it merges into since. Message-IDs are the
-// same in every account (account_id 0), so a conversation that reaches
-// two is muted in both. The replies muted since are kept with their
-// account, so that they stay once back in its Inbox.
+// same in every account, so a conversation that reaches two is muted in
+// both. Each is kept with the account whose mail had it then, as are the
+// replies muted since, so that they stay once back in its Inbox; a copy
+// that reaches another account later is new there. (account_id 0 is any
+// account, as mutes were kept at first.)
 const mutedSchema = `;
 CREATE TABLE IF NOT EXISTS muted (
   ref         TEXT NOT NULL,
@@ -41,7 +43,7 @@ func (s *Store) Mute(threads []int64) ([]string, error) {
 		}
 	}
 
-	_, err = s.db.Execute(ctx, "INSERT OR IGNORE INTO muted (ref) SELECT value FROM json_each(?1)", jsonList(refs))
+	_, err = s.db.Execute(ctx, "INSERT OR IGNORE INTO muted (ref, account_id) SELECT ref, account_id FROM thread_refs WHERE ref LIKE '<%' AND thread_id IN (SELECT value FROM json_each(?1))", jsonList(threads))
 	return refs, err
 }
 
