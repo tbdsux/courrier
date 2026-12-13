@@ -43,7 +43,8 @@ type target struct {
 
 func (s *Store) targets(ids []int64) ([]target, error) {
 	rows, err := s.db.Query(ctx, "SELECT "+messageCols+`,
-(SELECT sv.protocol FROM accounts a JOIN servers sv ON sv.id = a.server_id WHERE a.id = f.account_id) = 'imap' AND f.local = 0
+(SELECT sv.protocol FROM accounts a JOIN servers sv ON sv.id = a.server_id WHERE a.id = f.account_id) = 'imap' AND f.local = 0,
+m.refs, m.auto
 FROM messages m JOIN folders f ON f.id = m.folder_id WHERE m.id IN (SELECT value FROM json_each(?)) ORDER BY m.date DESC, m.id DESC`, jsonList(ids))
 	if err != nil {
 		return nil, err
@@ -51,7 +52,14 @@ FROM messages m JOIN folders f ON f.id = m.folder_id WHERE m.id IN (SELECT value
 
 	out := make([]target, len(rows.Values))
 	for i, r := range rows.Values {
-		out[i] = target{scanMessage(r), r[21].(int64) != 0}
+		// Restore puts back refs and auto too, which lists don't read.
+		m := scanMessage(r)
+		m.Auto = r[23].(int64) != 0
+		if err := json.Unmarshal([]byte(r[22].(string)), &m.Refs); err != nil {
+			return nil, err
+		}
+
+		out[i] = target{m, r[21].(int64) != 0}
 	}
 
 	return out, nil
