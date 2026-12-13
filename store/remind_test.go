@@ -106,3 +106,47 @@ func TestFollowUpWithoutTheMessage(t *testing.T) {
 		t.Errorf("answered, nudged %v, %v", nudge, err)
 	}
 }
+
+// A reply that arrives while the reminder waits still counts once it is
+// archived out of the cache, and after the reminder is moved; mine,
+// and an out-of-office, don't.
+func TestFollowUpReplyArchived(t *testing.T) {
+	s, _ := open(t)
+	acc := account(t, s)
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}, {Path: "Sent", Special: "sent", UIDValidity: 1}}))
+	must(t, s.AddHeaders(acc, "Sent", []mail.Header{{UID: 1, MessageID: "s@x", FromAddr: "a@example.com", Subject: "Plan", Date: time.Unix(1000, 0)}}))
+	sent, err := s.Messages(folderNamed(t, s, "Sent").ID, 10)
+	must(t, err)
+
+	due := time.Now().Add(-time.Minute)
+	must(t, s.Remind(sent[0], due))
+	ooo := mail.Header{UID: 1, MessageID: "o@x", FromAddr: "bob@example.com", Subject: "Re: Plan", Date: time.Unix(1500, 0), Refs: []string{"s@x"}, Auto: true}
+	mine := mail.Header{UID: 2, MessageID: "m@x", FromAddr: "A@example.com", Subject: "Re: Plan", Date: time.Unix(1600, 0), Refs: []string{"s@x"}}
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{ooo, mine}))
+
+	if rs, _ := s.Reminders(); len(rs) != 1 {
+		t.Fatalf("reminders %+v", rs)
+	} else if _, nudge, err := s.FollowUp(rs[0]); err != nil || !nudge {
+		t.Fatalf("not answered, nudged %v, %v", nudge, err)
+	}
+
+	must(t, s.Remind(sent[0], due))
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{{UID: 3, MessageID: "r@x", FromAddr: "bob@example.com", Subject: "Re: Plan", Date: time.Unix(2000, 0), Refs: []string{"s@x"}}}))
+	inbox, err := s.Messages(folderNamed(t, s, "INBOX").ID, 10)
+	must(t, err)
+
+	var ids []int64
+	for _, m := range inbox {
+		ids = append(ids, m.ID)
+	}
+
+	_, err = s.Move(ids, 0, "archive")
+	must(t, err)
+	must(t, s.Remind(sent[0], due))
+	rs, err := s.Reminders()
+	must(t, err)
+
+	if _, nudge, err := s.FollowUp(rs[0]); err != nil || nudge {
+		t.Errorf("answered, then archived: nudged %v, %v", nudge, err)
+	}
+}

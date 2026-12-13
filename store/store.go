@@ -141,6 +141,7 @@ func Open(path string, secrets Secrets) (*Store, error) {
 		"ALTER TABLE drafts ADD COLUMN rich TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE messages ADD COLUMN refs TEXT NOT NULL DEFAULT '[]'", // Header.Refs, as JSON
 		"ALTER TABLE messages ADD COLUMN auto INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE reminders ADD COLUMN answered INTEGER NOT NULL DEFAULT 0",
 	} {
 		if _, err := db.Execute(ctx, stmt); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			db.Close()
