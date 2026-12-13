@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/idna"
@@ -284,31 +285,59 @@ var trackerURLs = []struct{ host, path string }{
 	{"mailtrack.io", "/trace/"},
 }
 
-// IsTracker tells whether an element, by its tag and attributes, is a
-// remote image that tells the sender a message was opened: one a pixel at
-// most, or from a known tracker. Hidden doesn't count: a style sheet may
-// show it, for dark mode or on a phone.
-func IsTracker(tag string, attrs []html.Attribute) bool {
-	if tag != "img" {
+// IsTracker tells whether an element is a remote image that tells the
+// sender a message was opened: one a pixel at most, or from a known
+// tracker. Hidden doesn't count: a style sheet may show it, for dark mode
+// or on a phone.
+func IsTracker(n *html.Node) bool {
+	if n.Type != html.ElementNode || n.Data != "img" {
 		return false
 	}
 
-	src := ""
-	for _, at := range attrs {
-		if at.Key == "src" {
-			src = at.Val
+	urls := imageURLs(n)
+	if n.Parent != nil && n.Parent.Data == "picture" { // the sources before it load in its place
+		for s := n.PrevSibling; s != nil; s = s.PrevSibling {
+			if s.Type == html.ElementNode && s.Data == "source" {
+				urls = append(urls, imageURLs(s)...)
+			}
 		}
 	}
 
-	host, path := browserURL(src)
-	if host == "" { // cid: and data: images come with the message
-		return false
+	remote := false
+	for _, u := range urls {
+		host, path := browserURL(u)
+		if host == "" { // cid: and data: images come with the message
+			continue
+		}
+
+		if knownTracker(host, path) {
+			return true
+		}
+
+		remote = true
 	}
 
-	if tinyBox(attrs) {
-		return true
+	return remote && tinyBox(n.Attr)
+}
+
+// imageURLs are the addresses an element's src and srcset load from.
+func imageURLs(n *html.Node) []string {
+	var out []string
+	for _, at := range n.Attr {
+		switch at.Key {
+		case "src":
+			out = append(out, at.Val)
+
+		case "srcset": // a comma in an address only cuts it short: its host and the start of its path stay
+			out = append(out, strings.FieldsFunc(at.Val, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })...)
+		}
 	}
 
+	return out
+}
+
+// knownTracker tells whether trackerURLs has an address.
+func knownTracker(host, path string) bool {
 	return slices.ContainsFunc(trackerURLs, func(t struct{ host, path string }) bool {
 		onHost := t.host == "" || host == t.host || strings.HasSuffix(host, "."+t.host) ||
 			strings.HasSuffix(t.host, ".") && strings.HasPrefix(host, t.host)
@@ -352,17 +381,17 @@ func tinySize(v string) bool {
 
 // trackers counts the images of HTML that tell the sender it was opened.
 func trackers(src string) int {
-	n := 0
-	z := html.NewTokenizer(strings.NewReader(src))
-	for {
-		switch z.Next() {
-		case html.ErrorToken:
-			return n
+	doc, err := html.Parse(strings.NewReader(src))
+	if err != nil {
+		return 0
+	}
 
-		case html.StartTagToken, html.SelfClosingTagToken:
-			if t := z.Token(); IsTracker(t.Data, t.Attr) {
-				n++
-			}
+	n := 0
+	for d := range doc.Descendants() {
+		if IsTracker(d) {
+			n++
 		}
 	}
+
+	return n
 }

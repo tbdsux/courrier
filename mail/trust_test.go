@@ -123,6 +123,13 @@ func TestTrackers(t *testing.T) {
 		{"style over attribute", `<img src="https://cdn.example.com/line.gif" width="1" style="width:600px">`, 0},
 		{"style height", `<img src="https://cdn.example.com/s.gif" style="width:1px" height="40">`, 0},
 
+		// Every address an image loads from counts.
+		{"srcset only", `<img srcset="https://t.example.com/p.gif 1x" width="1" height="1">`, 1},
+		{"srcset over data", `<img src="data:image/gif;base64,R0lG" srcset="https://t.example.com/p.gif 2x,https://t.example.com/q.gif 3x" width="1" height="1">`, 1},
+		{"srcset tracker", `<img src="https://cdn.example.com/logo.png" srcset="https://cdn.example.com/logo2.png 2x,https://x.list-manage.com/track/open.php?u=1 3x">`, 1},
+		{"picture source", `<picture><source srcset="https://t.example.com/p.gif"><img src="data:image/gif;base64,R0lG" width="1" height="1"></picture>`, 1},
+		{"picture tracker", `<picture><source srcset="https://x.list-manage.com/track/open.php?u=1"><img alt=""></picture>`, 1},
+
 		// A known tracker's path as a browser mends it.
 		{"backslashes", `<img src="https://x.list-manage.com\track\open.php?u=1">`, 1},
 		{"newline", `<img src="https://x.list-manage.com/track/op&#10;en.php?u=1">`, 1},

@@ -597,7 +597,7 @@ func scopedHTML(src, scope string) string {
 			case k.Type == xhtml.ElementNode && (k.Data == "script" || k.Data == "meta" || k.Data == "link" || k.Data == "base" || k.Data == "title"):
 				n.RemoveChild(k)
 
-			case k.Type == xhtml.ElementNode && courrier.IsTracker(k.Data, k.Attr): // even with remote images loaded
+			case courrier.IsTracker(k): // even with remote images loaded
 				n.RemoveChild(k)
 
 			default:
