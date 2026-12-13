@@ -164,6 +164,13 @@ func (a *app) messageView(c *ui.Context, narrow bool) {
 
 				ui.Divider(c).Vertical().Height(18).Margin(0, 6)
 				a.actionButtons(c)
+
+				if a.blockable(m) {
+					block := a.blockLabel(m)
+					if iconButton(c, a.blockIcon(m), block, block).Clicked() {
+						a.toggleBlock(m)
+					}
+				}
 			})
 
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {

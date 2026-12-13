@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,11 +16,12 @@ import (
 const allAccounts = "All accounts"
 
 // thens are what a rule does with a message last, as its editor names them.
-var thens = []string{"Leave it", "Archive", "Delete", "Move to folder"}
+var thens = []string{"Leave it", "Archive", "Delete", "Move to folder", "Move to Junk"}
 
 // thenLabels name thens in the language shown.
 var thenLabels = map[string]func() string{
 	"Leave it": locales.RuleLeaveIt, "Archive": locales.RuleArchive, "Delete": locales.RuleDelete, "Move to folder": locales.RuleMoveToFolder,
+	"Move to Junk": locales.RuleMoveToJunk,
 }
 
 func thenLabel(then string) string {
@@ -76,6 +78,8 @@ func (a *app) editRule(r store.Rule) {
 			e.then = thens[2]
 		case "move":
 			e.then, e.folder = thens[3], act.Folder
+		case "junk":
+			e.then = thens[4]
 		}
 	}
 
@@ -111,6 +115,8 @@ func (a *app) rule(e *ruleEdit) store.Rule {
 		r.Actions = append(r.Actions, store.RuleAction{Op: "delete"})
 	case thens[3]:
 		r.Actions = append(r.Actions, store.RuleAction{Op: "move", Folder: strings.TrimSpace(e.folder)})
+	case thens[4]:
+		r.Actions = append(r.Actions, store.RuleAction{Op: "junk"})
 	}
 
 	return r
@@ -155,8 +161,9 @@ func (a *app) reloadRules() {
 func (a *app) ruleSummary(r store.Rule) string {
 	var does []string
 	for _, act := range r.Actions {
-		does = append(does, map[string]string{"read": locales.RuleDoesRead(), "flag": locales.RuleDoesFlag(), "quiet": locales.RuleDoesQuiet(),
-			"archive": locales.RuleDoesArchive(), "delete": locales.RuleDoesDelete(), "move": locales.RuleDoesMove(act.Folder)}[act.Op])
+		does = append(does, cmp.Or(map[string]string{"read": locales.RuleDoesRead(), "flag": locales.RuleDoesFlag(), "quiet": locales.RuleDoesQuiet(),
+			"archive": locales.RuleDoesArchive(), "delete": locales.RuleDoesDelete(), "move": locales.RuleDoesMove(act.Folder),
+			"junk": locales.RuleDoesJunk()}[act.Op], act.Op)) // an op of a newer version by its name
 	}
 
 	where := locales.SideAllAccounts()

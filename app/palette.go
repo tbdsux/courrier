@@ -44,6 +44,10 @@ func (a *app) commands() []command {
 
 	cs = append(cs, command{locales.PaletteActions(), locales.PaletteCheckMail(), "", "⇧⌘N", refreshIcon, a.checkAll})
 
+	if ms := a.targets(); len(ms) == 1 && a.blockable(ms[0]) {
+		cs = append(cs, command{locales.PaletteActions(), a.blockLabel(ms[0]), "", "", a.blockIcon(ms[0]), func() { a.toggleBlock(ms[0]) }})
+	}
+
 	if len(a.accounts) > 0 {
 		goTo := func(name, sub string, icon *ui.SVG, sel string) {
 			cs = append(cs, command{locales.PaletteMailboxes(), name, sub, "", icon, func() { a.sel = sel }})
