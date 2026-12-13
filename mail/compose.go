@@ -253,7 +253,15 @@ func DraftFrom(raw []byte) (Draft, error) {
 	mh := gomail.Header{Header: e.Header}
 	_, b, _ := Parse(raw)
 	d := Draft{From: addrList(mh, "From"), To: addrList(mh, "To"), Cc: addrList(mh, "Cc"), Bcc: addrList(mh, "Bcc"),
-		Text: b.Text, Files: Files(raw)}
+		Text: b.Text}
+	for _, f := range Files(raw) {
+		if b.Invite != nil && b.Invite.Method == "REPLY" && d.Calendar == "" && isCalendar(f.MIMEType) {
+			d.Calendar = string(f.Data) // an answer to an invite, sent again as one
+		} else {
+			d.Files = append(d.Files, f)
+		}
+	}
+
 	d.Subject, _ = mh.Subject()
 	d.HTML = b.HTML
 

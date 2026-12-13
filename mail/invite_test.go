@@ -196,3 +196,28 @@ func TestParseInviteMaster(t *testing.T) {
 		t.Errorf("invite %+v", inv)
 	}
 }
+
+// An answer taken back out of the outbox is still one.
+func TestDraftFromInviteReply(t *testing.T) {
+	now := time.Date(2026, 12, 13, 9, 30, 0, 0, time.UTC)
+	inv := parseInvite([]byte(inviteICS))
+	inv.Organizer = "Ann" // DraftFrom reads "Ann: PM" back unquoted
+	d := InviteReply(*inv, &netmail.Address{Address: "me@example.com"}, "Me@Example.com", "ACCEPTED", now)
+	raw, _, err := Build(d, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	back, err := DraftFrom(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if back.Calendar != d.Calendar || len(back.Files) != 0 {
+		t.Fatalf("read back %+v", back)
+	}
+
+	if raw, _, err = Build(back, now); err != nil || !strings.Contains(string(raw), "Content-Type: text/calendar; method=REPLY") || strings.Contains(string(raw), "multipart/mixed") {
+		t.Errorf("rebuilt (%v):\n%s", err, raw)
+	}
+}
