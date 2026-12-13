@@ -275,7 +275,8 @@ var trackerURLs = []struct{ host, path string }{
 
 // IsTracker tells whether an element, by its tag and attributes, is a
 // remote image that tells the sender a message was opened: one 0 or 1
-// pixel wide or high, hidden, or from a known tracker.
+// pixel wide or high, or from a known tracker. Hidden doesn't count: a
+// style sheet may show it, for dark mode or on a phone.
 func IsTracker(tag string, attrs []html.Attribute) bool {
 	if tag != "img" {
 		return false
@@ -288,10 +289,8 @@ func IsTracker(tag string, attrs []html.Attribute) bool {
 			src = at.Val
 		case "width", "height":
 			unseen = unseen || tinySize(at.Val)
-		case "hidden":
-			unseen = true
 		case "style":
-			unseen = unseen || hiddenStyle(at.Val)
+			unseen = unseen || tinyStyle(at.Val)
 		}
 	}
 
@@ -325,15 +324,13 @@ func tinySize(v string) bool {
 	return err == nil && n <= 1
 }
 
-// hiddenStyle tells an inline style that hides an element or makes it a
-// pixel at most.
-func hiddenStyle(style string) bool {
+// tinyStyle tells an inline style that makes an element a pixel at most.
+func tinyStyle(style string) bool {
 	for _, d := range strings.Split(style, ";") {
 		prop, val, _ := strings.Cut(d, ":")
 		prop = strings.ToLower(strings.TrimSpace(prop))
-		val = strings.ToLower(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(val), "!important")))
-		if prop == "display" && val == "none" || prop == "visibility" && val == "hidden" ||
-			slices.Contains([]string{"width", "height", "max-width", "max-height"}, prop) && tinySize(val) {
+		val = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(val), "!important"))
+		if (prop == "width" || prop == "height") && tinySize(val) {
 			return true
 		}
 	}

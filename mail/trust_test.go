@@ -96,9 +96,7 @@ func TestTrackers(t *testing.T) {
 		{"pixel by attribute", `<img src="https://t.example.com/p.gif" width="1" height="1">`, 1},
 		{"zero wide", `<IMG SRC="http://t.example.com/p" WIDTH=0>`, 1},
 		{"pixel by style", `<img src="https://u1.ct.example.net/x" style="height:1px !important; width: 1px">`, 1},
-		{"display none", `<img src="https://t.example.com/a.png" style="display:none">`, 1},
-		{"visibility hidden", `<img src="https://t.example.com/a.png" style="border:0;visibility: hidden">`, 1},
-		{"hidden attribute", `<img hidden src="https://t.example.com/a.png">`, 1},
+		{"hidden pixel", `<img src="https://t.example.com/a.png" width="1" height="1" style="display:none">`, 1},
 		{"mailchimp", `<img src="https://example.us1.list-manage.com/track/open.php?u=1&id=2">`, 1},
 		{"sendgrid", `<img src="https://links.shop.example/wf/open?upn=abc">`, 1},
 		{"mailgun", `<img src="http://email.mg.example.com/o/eJwNy">`, 1},
@@ -112,6 +110,12 @@ func TestTrackers(t *testing.T) {
 		{"gmail proxy", `<img src="https://ci3.googleusercontent.com/proxy/abc#https://example.us1.list-manage.com/track/open.php">`, 0},
 		{"mailgun path elsewhere", `<img src="https://cdn.example.com/o/logo.png">`, 0},
 		{"not an image", `<iframe src="https://t.example.com/p" width="1"></iframe>`, 0},
+
+		// Images that a style sheet may show, for dark mode or a phone.
+		{"display none", `<img class="dk" src="https://cdn.example.com/logo-white.png" style="display:none">`, 0},
+		{"visibility hidden", `<img src="https://cdn.example.com/a.png" style="border:0;visibility: hidden">`, 0},
+		{"no height", `<img src="https://cdn.example.com/a.png" style="max-height:0;overflow:hidden">`, 0},
+		{"hidden attribute", `<img hidden src="https://cdn.example.com/a.png">`, 0},
 	} {
 		if got := trackers(tc.html); got != tc.want {
 			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)

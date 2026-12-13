@@ -161,4 +161,9 @@ func TestScopedHTMLDropsTrackers(t *testing.T) {
 	if strings.Contains(h, "t.example.com") || !strings.Contains(h, "cdn.example.com/logo.png") {
 		t.Errorf("trackers not dropped, or images with them: %q", h)
 	}
+
+	dark := `<style>@media (prefers-color-scheme: dark) { .dk { display: block !important } }</style><img class="dk" src="https://cdn.example.com/logo-white.png" style="display:none">`
+	if h := scopedHTML(dark, "m1"); !strings.Contains(h, "logo-white.png") {
+		t.Errorf("the dark mode logo dropped: %q", h)
+	}
 }

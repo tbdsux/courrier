@@ -114,8 +114,8 @@ images.
 Opening a message also reads its header for List-Unsubscribe and the
 topmost Authentication-Results, its calendar part for an invite, the
 links of its HTML whose text shows another site than they go to, and its
-tracking images: remote images 0 or 1 pixel wide or high, hidden, or from a
-known open tracker (`IsTracker` in `mail/trust.go`). The page leaves those
+tracking images: remote images 0 or 1 pixel wide or high, or from a known
+open tracker (`IsTracker` in `mail/trust.go`). The page leaves those
 out even when remote images load, so loading them doesn't report the open.
 Signed and encrypted mail is fetched whole: an S/MIME signature covers the
 raw parts, and is checked against the system's authorities and the sender's
