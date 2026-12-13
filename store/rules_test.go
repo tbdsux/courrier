@@ -149,6 +149,27 @@ func TestBlock(t *testing.T) {
 	}
 }
 
+func TestBlockOddAddress(t *testing.T) {
+	s, _ := open(t)
+	acc, _ := imapInbox(t, s, 0)
+
+	// A space would split the rule's query into words that match others'
+	// mail; without an @ it isn't the exact form.
+	for _, addr := range []string{"a @com", `"a b"@x.com`, `a"b@x.com`, "mailer-daemon"} {
+		if Blockable(addr) {
+			t.Errorf("%q blockable", addr)
+		}
+
+		if _, err := s.Block(acc, addr, "Block"); err == nil {
+			t.Errorf("blocked %q", addr)
+		}
+	}
+
+	if rs, _ := s.Rules(); len(rs) != 0 || !Blockable("Bob.Lee+x@Shop.example") {
+		t.Errorf("rules %+v", rs)
+	}
+}
+
 func TestSnooze(t *testing.T) {
 	s, _ := open(t)
 	acc, _ := imapInbox(t, s, 0)

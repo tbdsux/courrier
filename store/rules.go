@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -78,6 +79,19 @@ func (s *Store) SaveRule(r *Rule) error {
 // BlockQuery is the query of the rule that blocks addr: that sender alone.
 func BlockQuery(addr string) string { return "from:<" + strings.ToLower(addr) + ">" }
 
+// Blockable reports whether BlockQuery(addr) matches addr alone: not when
+// a space or quote in it would make it other words.
+func Blockable(addr string) bool {
+	from := mail.ParseQuery(BlockQuery(addr)).From
+	if len(from) != 1 {
+		return false
+	}
+
+	s, ok := mail.Sender(from[0])
+
+	return ok && s == strings.ToLower(addr)
+}
+
 // Blocker is the rule of rules that sends account's mail from addr to Junk.
 func Blocker(rules []Rule, account int64, addr string) (Rule, bool) {
 	for _, r := range rules {
@@ -92,6 +106,10 @@ func Blocker(rules []Rule, account int64, addr string) (Rule, bool) {
 // Block sends account's mail from addr to Junk from now on: it enables
 // the rule that does, made under name when there is none.
 func (s *Store) Block(account int64, addr, name string) (Rule, error) {
+	if !Blockable(addr) {
+		return Rule{}, fmt.Errorf("can't block %q", addr)
+	}
+
 	rs, err := s.Rules()
 	if err != nil {
 		return Rule{}, err

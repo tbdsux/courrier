@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,5 +101,24 @@ func TestBlockInPalette(t *testing.T) {
 
 	if !slices.Contains(names, "Block cy@example.com") {
 		t.Errorf("palette %v", names)
+	}
+}
+
+func TestBlockOddSender(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 4, FromAddr: "a @com", Subject: "Odd", Date: time.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+
+	// Its rule would match others' mail: not offered.
+	if err := tt.RightClick("Odd"); err != nil {
+		t.Fatal(err)
+	}
+
+	if menu := tt.Menu(); slices.ContainsFunc(menu, func(s string) bool { return strings.HasPrefix(s, "Block") }) {
+		t.Errorf("menu %v", menu)
 	}
 }

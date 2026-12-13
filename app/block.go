@@ -14,7 +14,7 @@ import (
 // blockable reports whether m's sender can be blocked: an address that
 // isn't one of the user's own.
 func (a *app) blockable(m store.Message) bool {
-	return m.FromAddr != "" && !slices.ContainsFunc(a.myAddrs(), func(s string) bool { return strings.EqualFold(s, m.FromAddr) })
+	return store.Blockable(m.FromAddr) && !slices.ContainsFunc(a.myAddrs(), func(s string) bool { return strings.EqualFold(s, m.FromAddr) })
 }
 
 // blocker is the rule, on, that blocks m's sender.
