@@ -78,12 +78,13 @@ back to where it was, unread.
 
 A reminder ("Remind me if no reply") keeps a sent message's Message-ID
 and due time locally. When it's due, and the account has synced since
-courrier last connected, the cache is checked for a message that names it
-in its References or In-Reply-To (sharing the subject isn't enough), from
-an address that isn't one of yours and not sent by a machine (an
-out-of-office reply, a bounce). If there is none,
-the message is flagged with the usual queued action and a notification
-says so.
+courrier last connected, every account's cache is checked for a message
+that names it in its References or In-Reply-To (sharing the subject isn't
+enough), from an address that isn't one of yours and not sent by a
+machine (an out-of-office reply, a bounce). If there is none, the message
+is flagged with the usual queued action and a notification says so. Only
+the cache is checked: a reply in a folder courrier hasn't synced is
+missed.
 
 ## Storage and secrets
 

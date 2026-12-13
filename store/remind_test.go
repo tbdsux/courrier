@@ -60,6 +60,26 @@ func TestFollowUp(t *testing.T) {
 	}
 }
 
+// A reply to another of my accounts answers too.
+func TestFollowUpAnyAccount(t *testing.T) {
+	s, _ := open(t)
+	acc := account(t, s)
+	srv := vps
+	srv.Hidden = true
+	work := Account{DisplayName: "W", Email: "me@work.example", InUsername: "w", SMTPUsername: "w"}
+	must(t, s.SaveAccount(&work, &srv, "x", "x"))
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "Sent", Special: "sent", UIDValidity: 1}}))
+	must(t, s.SetFolders(work.ID, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}}))
+	must(t, s.AddHeaders(acc, "Sent", []mail.Header{{UID: 1, MessageID: "s@x", FromAddr: "a@example.com", Subject: "Plan", Date: time.Unix(1000, 0)}}))
+	must(t, s.AddHeaders(work.ID, "INBOX", []mail.Header{{UID: 1, MessageID: "r@x", FromAddr: "bob@example.com", Subject: "Re: Plan", Date: time.Unix(2000, 0), Refs: []string{"s@x"}}}))
+	r := Reminder{AccountID: acc, MessageID: "s@x", Due: time.Now().Add(-time.Minute)}
+	must(t, s.Remind(Message{AccountID: acc, Header: mail.Header{MessageID: r.MessageID}}, r.Due))
+
+	if _, nudge, err := s.FollowUp(r); err != nil || nudge {
+		t.Errorf("nudged %v, %v", nudge, err)
+	}
+}
+
 func TestFollowUpWaitsForTheMessage(t *testing.T) {
 	s, _ := open(t)
 	acc := account(t, s)

@@ -92,21 +92,20 @@ WHERE f.account_id = ? AND m.message_id = ? ORDER BY f.special = 'sent' DESC, m.
 	return m, !replied, s.CancelReminder(r.AccountID, r.MessageID)
 }
 
-// replied tells whether m's conversation has a message that answers m,
-// naming it in its references, from an address that isn't one of my
-// accounts' or identities'. Mail that only shares its subject doesn't, nor
-// does mail a machine sent: an out-of-office reply, a bounce.
-// shortcut: mail cached before refs were kept, or put back by an undo, names
-// nothing; a backfill from the server would fix it if that matters.
+// replied tells whether anyone but me has answered m: whether mail of any
+// account, in the conversation there of m's Message-ID, names it in its
+// references and comes from an address that isn't one of my accounts' or
+// identities'. Mail that only shares its subject doesn't count, nor does
+// mail a machine sent: an out-of-office reply, a bounce.
+// shortcut: only the cache counts, so a reply in a folder never opened (filed
+// there by a server rule), deleted before it synced, cached before refs were
+// kept or put back by an undo is missed; ask the server (SEARCH HEADER
+// In-Reply-To) if that matters.
 func (s *Store) replied(m Message) (bool, error) {
-	if m.Thread == 0 {
-		return false, nil
-	}
-
-	rows, err := s.db.Query(ctx, `SELECT m.from_addr FROM messages m JOIN folders f ON f.id = m.folder_id
-WHERE f.account_id = ? AND m.thread_id = ? AND m.from_addr != '' AND NOT m.auto AND EXISTS (SELECT 1 FROM json_each(m.refs) WHERE value = ?)
-  AND lower(m.from_addr) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)`,
-		m.AccountID, m.Thread, m.MessageID)
+	rows, err := s.db.Query(ctx, `SELECT m.from_addr FROM messages m
+WHERE m.thread_id IN (SELECT thread_id FROM thread_refs WHERE account_id IN (SELECT id FROM accounts) AND ref = '<' || ?1 || '>')
+  AND m.from_addr != '' AND NOT m.auto AND EXISTS (SELECT 1 FROM json_each(m.refs) WHERE value = ?1)
+  AND lower(m.from_addr) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)`, m.MessageID)
 	if err != nil {
 		return false, err
 	}
