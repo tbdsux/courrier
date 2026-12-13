@@ -79,6 +79,7 @@ type app struct {
 	openFile     func(title string) (string, error)       // asks for a file to read; "" when canceled
 	openPath     func(path string) error                  // opens a file in the system's app for it
 	attDir       string                                   // where attachments are written to open
+	opening      map[string]bool                          // attachments being fetched to open, by message ID and part
 	pickDir      func(title string) (string, error)       // asks for a folder; "" when canceled
 	undo         *undoMove                                // a move just made, for its Undo toast
 	askExpunge   bool

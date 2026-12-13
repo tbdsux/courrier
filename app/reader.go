@@ -2,6 +2,8 @@ package main
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -399,27 +401,36 @@ func (a *app) openAttachment(m store.Message, at courrier.Attachment) {
 		return
 	}
 
+	key := fmt.Sprint(m.ID, "/", at.Part)
+	if a.opening[key] { // clicked again while it's fetched
+		return
+	}
+
+	if a.opening == nil {
+		a.opening = map[string]bool{}
+	}
+
+	a.opening[key] = true
 	fetch, dir, open, update := a.rawFetcher(m), a.attDir, a.openPath, a.update
 	go fetch(func(raw []byte, err error) {
 		var path string
 		if err == nil {
 			var data []byte
 			if data, err = courrier.Part(raw, at.Part); err == nil {
-				path, err = writeAttachment(dir, m.ID, at.Part, name, data)
+				path, err = writeAttachment(dir, name, data)
 			}
-		}
-
-		if err == nil {
-			err = quarantine(path)
 		}
 
 		if err == nil {
 			err = open(path)
 		}
 
-		if err != nil {
-			update(func() { a.toast = locales.ToastOpenAttachmentFailed(name, err.Error()) })
-		}
+		update(func() {
+			delete(a.opening, key)
+			if err != nil {
+				a.toast = locales.ToastOpenAttachmentFailed(name, err.Error())
+			}
+		})
 	})
 }
 
@@ -458,10 +469,12 @@ func canOpen(name string) bool {
 	return slices.Contains(opensSafely, strings.ToLower(filepath.Ext(name)))
 }
 
-// writeAttachment writes a part to a folder of its own in dir, for the
-// system to open, and returns its path.
-func writeAttachment(dir string, id int64, part, name string, data []byte) (string, error) {
-	sub := filepath.Join(dir, fmt.Sprintf("%d-%s", id, fileName(part)))
+// writeAttachment writes a part, marked as downloaded, to a folder of dir
+// named by its content, for the system to open, and returns its path. A
+// part written there already is opened as it is: an app may have it open.
+func writeAttachment(dir, name string, data []byte) (string, error) {
+	sum := sha256.Sum256(data)
+	sub := filepath.Join(dir, hex.EncodeToString(sum[:16])) // not by message: SQLite reuses a deleted one's ID
 	path := filepath.Join(sub, name)
 	if filepath.Dir(path) != sub || !filepath.IsLocal(name) { // a path, or a device name on Windows
 		return "", fmt.Errorf("unsafe file name %q", name)
@@ -474,7 +487,36 @@ func writeAttachment(dir string, id int64, part, name string, data []byte) (stri
 	now := time.Now()
 	os.Chtimes(sub, now, now) // opened again: kept from the sweep a day more
 
-	return path, os.WriteFile(path, data, 0o600)
+	if _, err := os.Stat(path); err == nil {
+		return path, nil
+	}
+
+	// Written whole and marked under another name first, so the name never
+	// shows a partial or unmarked file.
+	f, err := os.CreateTemp(sub, ".open-*")
+	if err != nil {
+		return "", err
+	}
+
+	defer os.Remove(f.Name()) // there still only if renaming failed
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+
+	if err == nil {
+		err = quarantine(f.Name())
+	}
+
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+
+	if err != nil {
+		return "", err
+	}
+
+	return path, nil
 }
 
 // sweepAttachments deletes what openAttachment wrote over a day ago.

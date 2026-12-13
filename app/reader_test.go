@@ -72,29 +72,59 @@ func TestCanOpen(t *testing.T) {
 func TestWriteAttachmentStaysInItsFolder(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"", ".", "..", "../evil", "a/b"} {
-		if _, err := writeAttachment(dir, 1, "2", name, []byte("x")); err == nil {
+		if _, err := writeAttachment(dir, name, []byte("x")); err == nil {
 			t.Errorf("wrote %q", name)
 		}
 	}
 
-	path, err := writeAttachment(dir, 7, "1.2", "a.pdf", []byte("pdf"))
+	path, err := writeAttachment(dir, "a.pdf", []byte("pdf"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if want := filepath.Join(dir, "7-1.2", "a.pdf"); path != want {
-		t.Errorf("path %q, want %q", path, want)
+	if filepath.Dir(filepath.Dir(path)) != dir || filepath.Base(path) != "a.pdf" {
+		t.Errorf("path %q, not in %q", path, dir)
 	}
 
 	if b, _ := os.ReadFile(path); string(b) != "pdf" {
 		t.Errorf("wrote %q", b)
 	}
+
+	if leftover, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".open-*")); len(leftover) > 0 {
+		t.Errorf("left %v", leftover)
+	}
+}
+
+// Opening a part again opens the file written, which a viewer may hold,
+// rather than writing over it.
+func TestWriteAttachmentReusesTheFile(t *testing.T) {
+	dir := t.TempDir()
+	path, err := writeAttachment(dir, "a.pdf", []byte("pdf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	then := time.Now().Add(-time.Hour).Truncate(time.Second)
+	os.Chtimes(path, then, then)
+	again, err := writeAttachment(dir, "a.pdf", []byte("pdf"))
+	if err != nil || again != path {
+		t.Fatalf("again: %q, %v", again, err)
+	}
+
+	if fi, _ := os.Stat(path); !fi.ModTime().Equal(then) {
+		t.Error("written again")
+	}
+
+	// Another part of the same name, as a reused message ID could bring.
+	if other, _ := writeAttachment(dir, "a.pdf", []byte("other")); other == path {
+		t.Error("other bytes got the same file")
+	}
 }
 
 func TestSweepAttachments(t *testing.T) {
 	dir := t.TempDir()
-	old, _ := writeAttachment(dir, 1, "2", "old.pdf", nil)
-	recent, _ := writeAttachment(dir, 3, "2", "new.pdf", nil)
+	old, _ := writeAttachment(dir, "old.pdf", []byte("old"))
+	recent, _ := writeAttachment(dir, "new.pdf", []byte("new"))
 	then := time.Now().Add(-25 * time.Hour)
 	os.Chtimes(filepath.Dir(old), then, then)
 
@@ -133,13 +163,14 @@ func TestOpenRiskyAttachmentSaves(t *testing.T) {
 	}
 }
 
-func TestOpenAttachment(t *testing.T) {
+// openFixture is an app with a POP3 message, kept whole, and its PDF.
+func openFixture(t *testing.T) (*app, store.Message, courrier.Attachment) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"), memSecrets{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	defer st.Close()
+	t.Cleanup(func() { st.Close() })
 	acc := store.Account{DisplayName: "Jane", Email: "jane@example.com", InUsername: "jane", SMTPUsername: "jane"}
 	srv := store.Server{Name: "x", Protocol: "pop3", InHost: "h", InPort: 995, InSecurity: "tls", SMTPHost: "h", SMTPPort: 465, SMTPSecurity: "tls", Hidden: true}
 	if err := st.SaveAccount(&acc, &srv, "pw", "pw"); err != nil {
@@ -163,10 +194,16 @@ func TestOpenAttachment(t *testing.T) {
 	}
 
 	_, body, _ := st.Message(ms[0].ID)
-	opened := make(chan string, 1)
 	a.attDir = t.TempDir()
+
+	return a, ms[0], body.Attachments[0]
+}
+
+func TestOpenAttachment(t *testing.T) {
+	a, m, at := openFixture(t)
+	opened := make(chan string, 1)
 	a.openPath = func(path string) error { opened <- path; return nil }
-	a.openAttachment(ms[0], body.Attachments[0])
+	a.openAttachment(m, at)
 
 	path := <-opened
 	if filepath.Dir(filepath.Dir(path)) != a.attDir || filepath.Base(path) != "a.pdf" {
@@ -175,5 +212,22 @@ func TestOpenAttachment(t *testing.T) {
 
 	if got, _ := os.ReadFile(path); string(got) != "%PDF-" {
 		t.Errorf("wrote %q", got)
+	}
+}
+
+// A second click while the part is fetched opens nothing more.
+func TestOpenAttachmentOnceAtATime(t *testing.T) {
+	a, m, at := openFixture(t)
+	opened, release := make(chan string, 2), make(chan struct{})
+	a.openPath = func(path string) error { opened <- path; <-release; return nil }
+	a.openAttachment(m, at)
+	<-opened
+	a.openAttachment(m, at)
+	close(release)
+
+	select {
+	case path := <-opened:
+		t.Errorf("opened again: %s", path)
+	case <-time.After(200 * time.Millisecond):
 	}
 }
