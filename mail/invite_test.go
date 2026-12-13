@@ -178,3 +178,10 @@ func TestMailto(t *testing.T) {
 		}
 	}
 }
+
+func TestParseInviteQuotedParams(t *testing.T) {
+	inv := parseInvite([]byte("BEGIN:VEVENT\r\nORGANIZER;CN=\"Doe; John\":mailto:j@x.com\r\nDTSTART;TZID=\"Foo; Bar\":20261103T150000\r\nEND:VEVENT\r\n"))
+	if inv.Organizer != "Doe; John" || !slices.Equal(inv.Times, []string{`DTSTART;TZID="Foo; Bar":20261103T150000`}) {
+		t.Errorf("invite %+v", inv)
+	}
+}

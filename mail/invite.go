@@ -106,13 +106,17 @@ func parseInvite(data []byte) *Invite {
 
 // icsLine splits a content line into its name, parameters and value.
 func icsLine(line string) (name string, params map[string]string, value string) {
-	quoted, colon := false, -1
+	var parts []string // the name, then the parameters: what ; and : end outside quotes
+	quoted, start, colon := false, 0, -1
 	for i, r := range line {
 		if r == '"' {
 			quoted = !quoted
-		} else if r == ':' && !quoted {
-			colon = i
-			break
+		} else if !quoted && (r == ';' || r == ':') {
+			parts, start = append(parts, line[start:i]), i+1
+			if r == ':' {
+				colon = i
+				break
+			}
 		}
 	}
 
@@ -120,7 +124,6 @@ func icsLine(line string) (name string, params map[string]string, value string) 
 		return "", nil, ""
 	}
 
-	parts := strings.Split(line[:colon], ";")
 	params = map[string]string{}
 	for _, p := range parts[1:] {
 		if k, v, ok := strings.Cut(p, "="); ok {
