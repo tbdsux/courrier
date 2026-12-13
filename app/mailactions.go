@@ -441,21 +441,21 @@ type undoMove struct {
 }
 
 // move moves ms into folder, or their account's folder of special use,
-// and shows the message after them.
-func (a *app) move(ms []store.Message, folder int64, special, done string) {
+// and shows the message after them. It returns the error it toasts.
+func (a *app) move(ms []store.Message, folder int64, special, done string) error {
 	if len(ms) == 0 {
-		return
+		return nil
 	}
 
 	next := a.nextAfter(ms)
 	u, err := a.st.Move(idsOf(ms), folder, special)
 	if err != nil {
 		a.toast = locales.ToastMoveFailed(err.Error())
-		return
+		return err
 	}
 
 	if u.Empty() {
-		return
+		return nil
 	}
 
 	a.flush(ms)
@@ -467,6 +467,8 @@ func (a *app) move(ms []store.Message, folder int64, special, done string) {
 	}
 
 	a.undo = &undoMove{msg: done, u: u, ms: ms}
+
+	return nil
 }
 
 // nextAfter returns the message to show once ms leave the list: the one
@@ -590,7 +592,9 @@ func (a *app) mute(ms []store.Message) {
 	}
 
 	a.undo = nil
-	a.move(inbox, 0, "archive", locales.ToastMuted())
+	if a.move(inbox, 0, "archive", locales.ToastMuted()) != nil {
+		return
+	}
 
 	if a.undo == nil { // nothing left the Inbox
 		a.reloadMail()

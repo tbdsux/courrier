@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -9,13 +11,19 @@ import (
 	courrier "courrier/mail"
 	"courrier/store"
 
+	"github.com/egoist/mygo/plugins/sqlite"
 	"github.com/egoist/mygo/ui"
 )
 
 // actionsApp is an offline app with an IMAP account: an Inbox of three
 // unread messages, the newest first, and a Trash of one.
 func actionsApp(t *testing.T) (*app, *ui.Tester, *store.Store, int64) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"), memSecrets{})
+	return actionsAppAt(t, filepath.Join(t.TempDir(), "t.db"))
+}
+
+// actionsAppAt is actionsApp on the database at path.
+func actionsAppAt(t *testing.T, path string) (*app, *ui.Tester, *store.Store, int64) {
+	st, err := store.Open(path, memSecrets{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -567,5 +575,34 @@ func TestMuteArchivesConversation(t *testing.T) {
 
 	if got := subjectsShown(a); got != "Newest,Launch plan,Oldest" {
 		t.Errorf("left in the Inbox: %s", got)
+	}
+}
+
+// When the archive fails, muting says so, not "Muted".
+func TestMuteArchiveFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.db")
+	a, tt, st, acc := actionsAppAt(t, path)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 4, FromName: "Eve", MessageID: "trip@x", Subject: "Trip"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := sqlite.Open(context.Background(), path, sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer db.Close()
+
+	if _, err := db.Execute(context.Background(), "CREATE TRIGGER full BEFORE INSERT ON actions WHEN NEW.op = 'move' BEGIN SELECT RAISE(ABORT, 'disk full'); END"); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	click(t, tt, 0, "Trip")
+	key(tt, 0, ui.KeyM)
+
+	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Couldn't move:") }) || tt.HasText("Muted") {
+		t.Errorf("toasts %v", tt.Texts())
 	}
 }
