@@ -45,7 +45,7 @@ func TestFollowUp(t *testing.T) {
 			m, nudge, err := s.FollowUp(rs[0])
 			must(t, err)
 
-			if nudge != tc.nudge || m.ID != sent[0].ID || m.Flagged != tc.nudge {
+			if nudge != tc.nudge || nudge && (m.ID != sent[0].ID || !m.Flagged) {
 				t.Errorf("nudge %v, message %+v", nudge, m)
 			}
 
@@ -80,25 +80,29 @@ func TestFollowUpAnyAccount(t *testing.T) {
 	}
 }
 
-func TestFollowUpWaitsForTheMessage(t *testing.T) {
+// A message no longer cached (filed elsewhere, or long due) still gets
+// its nudge, without the flag; its reply still counts.
+func TestFollowUpWithoutTheMessage(t *testing.T) {
 	s, _ := open(t)
 	acc := account(t, s)
-	r := Reminder{AccountID: acc, MessageID: "gone@x", Due: time.Now().Add(-time.Minute)}
-	must(t, s.Remind(Message{AccountID: acc, Header: mail.Header{MessageID: r.MessageID}}, r.Due))
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}}))
+	sent := Message{AccountID: acc, Header: mail.Header{MessageID: "gone@x", Subject: "Plan"}}
+	must(t, s.Remind(sent, time.Now().Add(-lostAfter-time.Hour)))
+	rs, err := s.Reminders()
+	must(t, err)
+
+	r := rs[0]
+	m, nudge, err := s.FollowUp(r)
+	must(t, err)
+
+	if rs, _ := s.Reminders(); !nudge || m.Subject != "Plan" || m.AccountID != acc || len(rs) != 0 || len(actions(t, s, acc)) != 0 {
+		t.Errorf("nudge %v, message %+v, pending %+v", nudge, m, rs)
+	}
+
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{{UID: 1, MessageID: "r@x", FromAddr: "bob@example.com", Subject: "Re: Plan", Date: time.Unix(2000, 0), Refs: []string{"gone@x"}}}))
+	must(t, s.Remind(sent, r.Due))
 
 	if _, nudge, err := s.FollowUp(r); err != nil || nudge {
-		t.Fatalf("nudged %v, %v", nudge, err)
-	}
-
-	if rs, _ := s.Reminders(); len(rs) != 1 {
-		t.Errorf("not cached yet, dropped: %+v", rs)
-	}
-
-	r.Due = time.Now().Add(-lostAfter - time.Minute)
-	must(t, s.Remind(Message{AccountID: acc, Header: mail.Header{MessageID: r.MessageID}}, r.Due))
-	must(t, func() error { _, _, err := s.FollowUp(r); return err }())
-
-	if rs, _ := s.Reminders(); len(rs) != 0 {
-		t.Errorf("lost long ago, kept: %+v", rs)
+		t.Errorf("answered, nudged %v, %v", nudge, err)
 	}
 }
