@@ -1,6 +1,11 @@
 package store
 
-import "time"
+import (
+	"slices"
+	"time"
+
+	"courrier/mail"
+)
 
 // A reminder brings back a message I sent at due_at, unless someone else
 // has written in its conversation by then. Like a snooze it is found by
@@ -89,7 +94,8 @@ WHERE f.account_id = ? AND m.message_id = ? ORDER BY f.special = 'sent' DESC, m.
 
 // replied tells whether m's conversation has a message that answers m,
 // naming it in its references, from an address that isn't one of my
-// accounts' or identities'. Mail that only shares its subject doesn't.
+// accounts' or identities'. Mail that only shares its subject doesn't, nor
+// does mail a machine sent: an out-of-office reply, a bounce.
 // shortcut: mail cached before refs were kept, or put back by an undo, names
 // nothing; a backfill from the server would fix it if that matters.
 func (s *Store) replied(m Message) (bool, error) {
@@ -97,13 +103,13 @@ func (s *Store) replied(m Message) (bool, error) {
 		return false, nil
 	}
 
-	rows, err := s.db.Query(ctx, `SELECT EXISTS (SELECT 1 FROM messages m JOIN folders f ON f.id = m.folder_id
-WHERE f.account_id = ? AND m.thread_id = ? AND m.from_addr != '' AND EXISTS (SELECT 1 FROM json_each(m.refs) WHERE value = ?)
-  AND lower(m.from_addr) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities))`,
+	rows, err := s.db.Query(ctx, `SELECT m.from_addr FROM messages m JOIN folders f ON f.id = m.folder_id
+WHERE f.account_id = ? AND m.thread_id = ? AND m.from_addr != '' AND NOT m.auto AND EXISTS (SELECT 1 FROM json_each(m.refs) WHERE value = ?)
+  AND lower(m.from_addr) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)`,
 		m.AccountID, m.Thread, m.MessageID)
 	if err != nil {
 		return false, err
 	}
 
-	return rows.Values[0][0].(int64) != 0, nil
+	return slices.ContainsFunc(rows.Values, func(r []any) bool { return !mail.IsNoReply(r[0].(string)) }), nil
 }

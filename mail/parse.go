@@ -295,6 +295,9 @@ func headerOf(mh gomail.Header) Header {
 
 	h.To = addrList(mh, "To")
 	h.Cc = addrList(mh, "Cc")
+	ct, _, _ := mh.ContentType()
+	auto := strings.ToLower(strings.TrimSpace(mh.Get("Auto-Submitted")))
+	h.Auto = auto != "" && auto != "no" || mh.Get("X-Autoreply") != "" || mh.Get("X-Autorespond") != "" || ct == "multipart/report"
 
 	return h
 }

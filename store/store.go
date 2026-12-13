@@ -140,6 +140,7 @@ func Open(path string, secrets Secrets) (*Store, error) {
 		"ALTER TABLE folders ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE drafts ADD COLUMN rich TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE messages ADD COLUMN refs TEXT", // NULL: cached before they were kept
+		"ALTER TABLE messages ADD COLUMN auto INTEGER NOT NULL DEFAULT 0",
 	} {
 		if _, err := db.Execute(ctx, stmt); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			db.Close()
