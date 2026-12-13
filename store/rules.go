@@ -103,8 +103,9 @@ func Blocker(rules []Rule, account int64, addr string) (Rule, bool) {
 	return Rule{}, false
 }
 
-// Block sends account's mail from addr to Junk from now on: it enables
-// the rule that does, made under name when there is none.
+// Block sends account's mail from addr to Junk, without a notification,
+// from now on: it enables the rule that does, made under name when there
+// is none.
 func (s *Store) Block(account int64, addr, name string) (Rule, error) {
 	if !Blockable(addr) {
 		return Rule{}, fmt.Errorf("can't block %q", addr)
@@ -117,7 +118,7 @@ func (s *Store) Block(account int64, addr, name string) (Rule, error) {
 
 	r, ok := Blocker(rs, account, addr)
 	if !ok {
-		r = Rule{AccountID: account, Name: name, Query: BlockQuery(addr), Actions: []RuleAction{{Op: "junk"}}}
+		r = Rule{AccountID: account, Name: name, Query: BlockQuery(addr), Actions: []RuleAction{{Op: "quiet"}, {Op: "junk"}}}
 	}
 
 	r.Enabled = true

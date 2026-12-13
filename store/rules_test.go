@@ -2,6 +2,7 @@ package store
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -135,11 +136,15 @@ func TestBlock(t *testing.T) {
 		t.Fatalf("unknown op: %v %+v", err, actions(t, s, acc))
 	}
 
-	_, matched, err := s.ApplyRules(ms, rs)
+	notify, matched, err := s.ApplyRules(ms, rs)
 	must(t, err)
 
 	if as := actions(t, s, acc); matched != 1 || len(as) != 1 || as[0].Dest != "Spam" || !reflect.DeepEqual(as[0].UIDs, []uint32{1}) {
 		t.Errorf("matched %d, queued %+v", matched, as)
+	}
+
+	if len(notify) != 3 || slices.ContainsFunc(notify, func(m Message) bool { return m.UID == 1 }) {
+		t.Errorf("notifies of %+v", notify)
 	}
 
 	must(t, s.DeleteRule(r.ID))
