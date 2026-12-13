@@ -485,8 +485,30 @@ func TestMuteConversation(t *testing.T) {
 		t.Fatalf("after undo: %s, muted %v", subjectsShown(a), muted)
 	}
 
+	// Undo unmutes it even once the server moved it beyond undoing.
+	click(t, tt, 0, "Trip")
+	key(tt, 0, ui.KeyM)
+	as, _ := st.Actions(acc)
+	for _, x := range as {
+		if err := st.ActionDone(x.ID, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	click(t, tt, 0, "Undo")
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 6, FromName: "Eve", MessageID: "trip@x", Subject: "Trip", Date: day.Add(3 * time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	trip, _, _ = st.MessageByUID(acc, "INBOX", 6)
+	if muted, _ := st.Muted([]int64{trip.ID}); len(muted) > 0 || !tt.HasText("Couldn't undo") {
+		t.Fatalf("after a failed undo: muted %v, %v", muted, tt.Texts())
+	}
+
 	// Muted, it says so when open, and unmutes from there.
-	if err := st.Mute([]int64{trip.Thread}); err != nil {
+	if _, err := st.Mute([]int64{trip.Thread}); err != nil {
 		t.Fatal(err)
 	}
 

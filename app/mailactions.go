@@ -527,8 +527,8 @@ func (a *app) undoToast(c *ui.Context) {
 
 	c.ToastAction(um.msg, locales.CommonUndo(), func() {
 		err := a.st.Restore(um.u)
-		if err == nil && um.also != nil {
-			err = um.also()
+		if um.also != nil {
+			err = errors.Join(err, um.also())
 		}
 
 		if err != nil {
@@ -573,7 +573,8 @@ func threadsOf(ms []store.Message) []int64 {
 // mute mutes the conversations of ms, so their new replies skip the
 // Inbox, and archives those of ms in the Inbox. Undo unmutes them too.
 func (a *app) mute(ms []store.Message) {
-	switch err := a.st.Mute(threadsOf(ms)); {
+	refs, err := a.st.Mute(threadsOf(ms))
+	switch {
 	case errors.Is(err, store.ErrNoMessageID):
 		a.toast = locales.ToastMuteNoMessageID()
 		return
@@ -598,11 +599,11 @@ func (a *app) mute(ms []store.Message) {
 		return
 	}
 
-	a.undo.also = func() error { return a.st.Unmute(threadsOf(ms)) }
+	a.undo.also = func() error { return a.st.Unmute(nil, refs) }
 }
 
 func (a *app) unmute(ms []store.Message) {
-	if err := a.st.Unmute(threadsOf(ms)); err != nil {
+	if err := a.st.Unmute(threadsOf(ms), nil); err != nil {
 		a.toast = locales.ToastUnmuteFailed(err.Error())
 		return
 	}

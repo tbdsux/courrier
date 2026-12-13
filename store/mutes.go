@@ -15,20 +15,17 @@ CREATE TABLE IF NOT EXISTS muted (
   PRIMARY KEY (ref, account_id)
 )`
 
-// conversationRefs selects the Message-IDs of the conversations in the
-// JSON list ?1 (Message.Thread).
-const conversationRefs = `SELECT ref FROM thread_refs WHERE ref LIKE '<%' AND thread_id IN (SELECT value FROM json_each(?1))`
-
 // ErrNoMessageID is Mute's for a conversation without a Message-ID: no
 // reply could name it.
 var ErrNoMessageID = errors.New("no Message-ID to mute by")
 
-// Mute mutes conversations, by Message.Thread: by that, unlike a message,
-// they outlive a move. It mutes none when one has no Message-ID.
-func (s *Store) Mute(threads []int64) error {
+// Mute mutes conversations, by Message.Thread, and returns their
+// Message-IDs, for Unmute: unlike a Thread, those outlive a merge. It
+// mutes none when one has no Message-ID.
+func (s *Store) Mute(threads []int64) ([]string, error) {
 	rows, err := s.db.Query(ctx, "SELECT thread_id, ref FROM thread_refs WHERE ref LIKE '<%' AND thread_id IN (SELECT value FROM json_each(?1))", jsonList(threads))
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	has := map[int64]bool{}
@@ -40,17 +37,21 @@ func (s *Store) Mute(threads []int64) error {
 
 	for _, t := range threads {
 		if !has[t] {
-			return ErrNoMessageID
+			return nil, ErrNoMessageID
 		}
 	}
 
 	_, err = s.db.Execute(ctx, "INSERT OR IGNORE INTO muted (ref) SELECT value FROM json_each(?1)", jsonList(refs))
-	return err
+	return refs, err
 }
 
-// Unmute unmutes conversations, by Message.Thread.
-func (s *Store) Unmute(threads []int64) error {
-	_, err := s.db.Execute(ctx, "DELETE FROM muted WHERE ref IN ("+conversationRefs+")", jsonList(threads))
+// Unmute unmutes conversations: those of threads (Message.Thread), and
+// those that hold any of refs, Message-IDs from Mute, whatever they
+// merged into since.
+func (s *Store) Unmute(threads []int64, refs []string) error {
+	_, err := s.db.Execute(ctx, `DELETE FROM muted WHERE ref IN (SELECT value FROM json_each(?2)) OR ref IN (SELECT ref FROM thread_refs
+WHERE thread_id IN (SELECT value FROM json_each(?1)) OR thread_id IN (SELECT thread_id FROM thread_refs WHERE ref IN (SELECT value FROM json_each(?2))))`,
+		jsonList(threads), jsonList(refs))
 	return err
 }
 

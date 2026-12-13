@@ -17,6 +17,15 @@ func unread(uid uint32, id, subject string, refs ...string) mail.Header {
 	return h
 }
 
+// mute mutes conversations, and returns their Message-IDs.
+func mute(t *testing.T, s *Store, threads ...int64) []string {
+	t.Helper()
+	refs, err := s.Mute(threads)
+	must(t, err)
+
+	return refs
+}
+
 // byUID returns the messages of a folder by UID.
 func byUID(t *testing.T, s *Store, path string) map[uint32]Message {
 	t.Helper()
@@ -37,7 +46,7 @@ func TestMute(t *testing.T) {
 	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(1, "a@x", "Plan"), msg(2, "b@x", "Re: Plan", "a@x"), msg(3, "z@x", "Other")}))
 
 	in := byUID(t, s, "INBOX")
-	must(t, s.Mute([]int64{in[2].Thread}))
+	mute(t, s, in[2].Thread)
 
 	// New mail: replies naming the conversation, mine among them, and another.
 	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{
@@ -102,7 +111,7 @@ func TestMute(t *testing.T) {
 		t.Errorf("queued %v", ops)
 	}
 
-	must(t, s.Unmute([]int64{in[1].Thread}))
+	must(t, s.Unmute([]int64{in[1].Thread}, nil))
 
 	if muted, err := s.Muted(all); err != nil || len(muted) > 0 {
 		t.Errorf("still muted: %v %v", muted, err)
@@ -120,7 +129,7 @@ func TestMuteAcrossAccounts(t *testing.T) {
 
 	first, _, err := s.MessageByUID(a1, "INBOX", 1)
 	must(t, err)
-	must(t, s.Mute([]int64{first.Thread}))
+	mute(t, s, first.Thread)
 	must(t, s.AddHeaders(a2, "INBOX", []mail.Header{unread(2, "b@x", "Re: Plan", "a@x")}))
 
 	reply, _, err := s.MessageByUID(a2, "INBOX", 2)
@@ -139,7 +148,7 @@ func TestMuteAcrossAccounts(t *testing.T) {
 		t.Fatalf("muted %d of the reply's copy: %v", n, err)
 	}
 
-	must(t, s.Unmute([]int64{reply.Thread}))
+	must(t, s.Unmute([]int64{reply.Thread}, nil))
 
 	if muted, err := s.Muted([]int64{first.ID}); err != nil || len(muted) > 0 {
 		t.Errorf("still muted: %v %v", muted, err)
@@ -156,7 +165,7 @@ func TestMuteNotByTopic(t *testing.T) {
 
 	first, _, err := s.MessageByUID(acc, "INBOX", 1)
 	must(t, err)
-	must(t, s.Mute([]int64{first.Thread}))
+	mute(t, s, first.Thread)
 	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{unread(2, "b@x", "Lunch?")}))
 
 	other, _, err := s.MessageByUID(acc, "INBOX", 2)
@@ -180,7 +189,7 @@ func TestMuteComeBack(t *testing.T) {
 	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(1, "a@x", "Plan"), msg(2, "b@x", "Re: Plan", "a@x")}))
 
 	in := byUID(t, s, "INBOX")
-	must(t, s.Mute([]int64{in[1].Thread}))
+	mute(t, s, in[1].Thread)
 	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{unread(3, "c@x", "Re: Plan", "b@x")}))
 
 	if _, n, err := s.SortMuted([]Message{byUID(t, s, "INBOX")[3]}); err != nil || n != 1 {
@@ -204,11 +213,34 @@ func TestMuteNoMessageID(t *testing.T) {
 	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(1, "", "Plan"), msg(2, "a@x", "Other")}))
 
 	in := byUID(t, s, "INBOX")
-	if err := s.Mute([]int64{in[1].Thread, in[2].Thread}); !errors.Is(err, ErrNoMessageID) {
+	if _, err := s.Mute([]int64{in[1].Thread, in[2].Thread}); !errors.Is(err, ErrNoMessageID) {
 		t.Fatalf("muted: %v", err)
 	}
 
 	if muted, err := s.Muted([]int64{in[2].ID}); err != nil || len(muted) > 0 {
 		t.Errorf("muted the other: %v %v", muted, err)
+	}
+}
+
+// A conversation merged into another since it was muted unmutes by the
+// Message-IDs Mute kept.
+func TestUnmuteMerged(t *testing.T) {
+	s, _ := open(t)
+	acc := account(t, s)
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}}))
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(1, "a@x", "Alpha"), msg(2, "b@x", "Beta")}))
+
+	beta := byUID(t, s, "INBOX")[2]
+	refs := mute(t, s, beta.Thread)
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(3, "c@x", "Re: both", "a@x", "b@x")}))
+
+	if byUID(t, s, "INBOX")[2].Thread == beta.Thread {
+		t.Fatal("not merged")
+	}
+
+	must(t, s.Unmute(nil, refs))
+
+	if muted, err := s.Muted([]int64{beta.ID}); err != nil || len(muted) > 0 {
+		t.Errorf("still muted: %v %v", muted, err)
 	}
 }
