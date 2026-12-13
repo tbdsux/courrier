@@ -684,6 +684,16 @@ func (msgs Messages) ActionMoveTo() string {
 	return Catalog.Format(msgs.locale, "actionMoveTo", nil)
 }
 
+// ActionMute says "Mute"
+// in the language the app shows.
+func ActionMute() string { return In(i18n.Locale()).ActionMute() }
+
+// ActionMute says "Mute"
+// in the language of msgs.
+func (msgs Messages) ActionMute() string {
+	return Catalog.Format(msgs.locale, "actionMute", nil)
+}
+
 // ActionNotJunk says "Not junk"
 // in the language the app shows.
 func ActionNotJunk() string { return In(i18n.Locale()).ActionNotJunk() }
@@ -762,6 +772,16 @@ func ActionUnflag() string { return In(i18n.Locale()).ActionUnflag() }
 // in the language of msgs.
 func (msgs Messages) ActionUnflag() string {
 	return Catalog.Format(msgs.locale, "actionUnflag", nil)
+}
+
+// ActionUnmute says "Unmute"
+// in the language the app shows.
+func ActionUnmute() string { return In(i18n.Locale()).ActionUnmute() }
+
+// ActionUnmute says "Unmute"
+// in the language of msgs.
+func (msgs Messages) ActionUnmute() string {
+	return Catalog.Format(msgs.locale, "actionUnmute", nil)
 }
 
 // ActionWithKey says "{action} ({key})"
@@ -2964,6 +2984,16 @@ func (msgs Messages) NoteEncrypted(kind string) string {
 	return Catalog.Format(msgs.locale, "noteEncrypted", map[string]any{"kind": kind})
 }
 
+// NoteMuted says "You muted this conversation: its new replies skip the Inbox."
+// in the language the app shows.
+func NoteMuted() string { return In(i18n.Locale()).NoteMuted() }
+
+// NoteMuted says "You muted this conversation: its new replies skip the Inbox."
+// in the language of msgs.
+func (msgs Messages) NoteMuted() string {
+	return Catalog.Format(msgs.locale, "noteMuted", nil)
+}
+
 // NoteNoReply says "This sender doesn't take replies: write to them another way."
 // in the language the app shows.
 func NoteNoReply() string { return In(i18n.Locale()).NoteNoReply() }
@@ -4962,6 +4992,16 @@ func (msgs Messages) ShortcutMoveTo() string {
 	return Catalog.Format(msgs.locale, "shortcutMoveTo", nil)
 }
 
+// ShortcutMuteOrUnmute says "Mute or unmute"
+// in the language the app shows.
+func ShortcutMuteOrUnmute() string { return In(i18n.Locale()).ShortcutMuteOrUnmute() }
+
+// ShortcutMuteOrUnmute says "Mute or unmute"
+// in the language of msgs.
+func (msgs Messages) ShortcutMuteOrUnmute() string {
+	return Catalog.Format(msgs.locale, "shortcutMuteOrUnmute", nil)
+}
+
 // ShortcutNeedsModifier says "{action} works everywhere, so it needs ⌘, ⌃ or ⌥."
 // in the language the app shows.
 func ShortcutNeedsModifier(action string) string {
@@ -5064,6 +5104,18 @@ func ShortcutTaken(keys string, action string) string {
 // in the language of msgs.
 func (msgs Messages) ShortcutTaken(keys string, action string) string {
 	return Catalog.Format(msgs.locale, "shortcutTaken", map[string]any{"keys": keys, "action": action})
+}
+
+// ShortcutUnbound says "{keys} is already {other}, so {action} has no shortcut: set one in Settings."
+// in the language the app shows.
+func ShortcutUnbound(keys string, other string, action string) string {
+	return In(i18n.Locale()).ShortcutUnbound(keys, other, action)
+}
+
+// ShortcutUnbound says "{keys} is already {other}, so {action} has no shortcut: set one in Settings."
+// in the language of msgs.
+func (msgs Messages) ShortcutUnbound(keys string, other string, action string) string {
+	return Catalog.Format(msgs.locale, "shortcutUnbound", map[string]any{"keys": keys, "other": other, "action": action})
 }
 
 // ShortcutZoomIn says "Zoom in"
@@ -5824,6 +5876,36 @@ func (msgs Messages) ToastMovedToTrash() string {
 	return Catalog.Format(msgs.locale, "toastMovedToTrash", nil)
 }
 
+// ToastMuteFailed says "Couldn't mute: {error}"
+// in the language the app shows.
+func ToastMuteFailed(error string) string { return In(i18n.Locale()).ToastMuteFailed(error) }
+
+// ToastMuteFailed says "Couldn't mute: {error}"
+// in the language of msgs.
+func (msgs Messages) ToastMuteFailed(error string) string {
+	return Catalog.Format(msgs.locale, "toastMuteFailed", map[string]any{"error": error})
+}
+
+// ToastMuteNoMessageID says "This conversation can't be muted: its mail has no Message-ID."
+// in the language the app shows.
+func ToastMuteNoMessageID() string { return In(i18n.Locale()).ToastMuteNoMessageID() }
+
+// ToastMuteNoMessageID says "This conversation can't be muted: its mail has no Message-ID."
+// in the language of msgs.
+func (msgs Messages) ToastMuteNoMessageID() string {
+	return Catalog.Format(msgs.locale, "toastMuteNoMessageID", nil)
+}
+
+// ToastMuted says "Muted"
+// in the language the app shows.
+func ToastMuted() string { return In(i18n.Locale()).ToastMuted() }
+
+// ToastMuted says "Muted"
+// in the language of msgs.
+func (msgs Messages) ToastMuted() string {
+	return Catalog.Format(msgs.locale, "toastMuted", nil)
+}
+
 // ToastNoReplies says "Can't reply: the sender doesn't take replies."
 // in the language the app shows.
 func ToastNoReplies() string { return In(i18n.Locale()).ToastNoReplies() }
@@ -6144,6 +6226,26 @@ func ToastUndoFailed(error string) string { return In(i18n.Locale()).ToastUndoFa
 // in the language of msgs.
 func (msgs Messages) ToastUndoFailed(error string) string {
 	return Catalog.Format(msgs.locale, "toastUndoFailed", map[string]any{"error": error})
+}
+
+// ToastUnmuteFailed says "Couldn't unmute: {error}"
+// in the language the app shows.
+func ToastUnmuteFailed(error string) string { return In(i18n.Locale()).ToastUnmuteFailed(error) }
+
+// ToastUnmuteFailed says "Couldn't unmute: {error}"
+// in the language of msgs.
+func (msgs Messages) ToastUnmuteFailed(error string) string {
+	return Catalog.Format(msgs.locale, "toastUnmuteFailed", map[string]any{"error": error})
+}
+
+// ToastUnmuted says "Unmuted"
+// in the language the app shows.
+func ToastUnmuted() string { return In(i18n.Locale()).ToastUnmuted() }
+
+// ToastUnmuted says "Unmuted"
+// in the language of msgs.
+func (msgs Messages) ToastUnmuted() string {
+	return Catalog.Format(msgs.locale, "toastUnmuted", nil)
 }
 
 // ToastUnsubscribeFailed says "Couldn't unsubscribe: {error}"

@@ -34,6 +34,7 @@ var shortcuts = []shortcut{
 	{"U", "Mark read or unread", locales.ShortcutMarkReadOrUnread, 0, ui.KeyU, false, func(a *app) { a.toggleRead(a.targets()) }},
 	{"S", "Flag or unflag", locales.ShortcutFlagOrUnflag, 0, ui.KeyS, false, func(a *app) { a.toggleFlag(a.targets()) }},
 	{"Z", "Snooze", locales.ShortcutSnooze, 0, ui.KeyZ, false, func(a *app) { a.askSnooze(a.targets()) }},
+	{"M", "Mute or unmute", locales.ShortcutMuteOrUnmute, 0, ui.KeyM, false, func(a *app) { a.toggleMute(a.targets()) }},
 	{"E", "Archive", locales.ShortcutArchive, 0, ui.KeyE, false, func(a *app) { a.archive(a.targets()) }},
 	{"!", "Junk or not junk", locales.ShortcutJunk, ui.Shift, ui.Key1, false, func(a *app) { a.junk(a.targets()) }},
 	{"#", "Delete", locales.ShortcutDelete, ui.Shift, ui.Key3, false, func(a *app) { a.deleteMessages(a.targets()) }},
@@ -88,6 +89,10 @@ func (k shortcut) label(i int) string {
 		return d.keys
 	}
 
+	if k.key == ui.KeyUnknown { // none
+		return "—"
+	}
+
 	s := ""
 	for _, m := range []struct {
 		mod  ui.Modifiers
@@ -137,16 +142,34 @@ func (a *app) resetShortcuts() {
 	a.saveShortcuts()
 }
 
-// loadShortcuts puts back the keys saved, over the defaults.
+// loadShortcuts puts back the keys saved, over the defaults. A shortcut
+// whose default a saved one took (one new since) is left without, and the
+// user told, once: that is saved.
 func (a *app) loadShortcuts() {
 	copy(shortcuts, defaultShortcuts)
 	saved := map[string][2]int{}
 	json.Unmarshal([]byte(a.st.Pref("ui.shortcuts")), &saved) // a missing or bad pref keeps the defaults
 
+	mine := map[int]bool{} // on keys saved
 	for i, k := range shortcuts {
-		if b, ok := saved[k.keys]; ok && keyNames[ui.Key(b[1])] != "" {
+		if b, ok := saved[k.keys]; ok && (keyNames[ui.Key(b[1])] != "" || ui.Key(b[1]) == ui.KeyUnknown) {
 			shortcuts[i].mods, shortcuts[i].key = ui.Modifiers(b[0]), ui.Key(b[1])
+			mine[i] = true
 		}
+	}
+
+	took := false
+	for i, k := range shortcuts {
+		for j, o := range shortcuts {
+			if !mine[i] && mine[j] && o.mods == k.mods && o.key == k.key {
+				shortcuts[i].key, took = ui.KeyUnknown, true
+				a.toast = locales.ShortcutUnbound(o.label(j), o.name(), k.name())
+			}
+		}
+	}
+
+	if took {
+		a.saveShortcuts()
 	}
 }
 
@@ -436,25 +459,25 @@ type undoMove struct {
 	u        store.Undo
 	accounts []int64
 	ms       []store.Message
-	also     func() error // undoes what came with the move, like a block's rule
+	also     func() error // undone with the move, like a block's rule or a mute
 }
 
 // move moves ms into folder, or their account's folder of special use,
-// and shows the message after them.
-func (a *app) move(ms []store.Message, folder int64, special, done string) {
+// and shows the message after them. It returns the error it toasts.
+func (a *app) move(ms []store.Message, folder int64, special, done string) error {
 	if len(ms) == 0 {
-		return
+		return nil
 	}
 
 	next := a.nextAfter(ms)
 	u, err := a.st.Move(idsOf(ms), folder, special)
 	if err != nil {
 		a.toast = locales.ToastMoveFailed(err.Error())
-		return
+		return err
 	}
 
 	if u.Empty() {
-		return
+		return nil
 	}
 
 	a.flush(ms)
@@ -466,6 +489,8 @@ func (a *app) move(ms []store.Message, folder int64, special, done string) {
 	}
 
 	a.undo = &undoMove{msg: done, u: u, ms: ms}
+
+	return nil
 }
 
 // nextAfter returns the message to show once ms leave the list: the one
@@ -537,6 +562,115 @@ func (a *app) undoToast(c *ui.Context) {
 		a.flush(um.ms)
 		a.reloadMail()
 	})
+}
+
+// toggleMute mutes the conversations of ms, or unmutes them when all are.
+func (a *app) toggleMute(ms []store.Message) {
+	if len(idsOf(ms)) == 0 {
+		return
+	}
+
+	all, err := a.allMuted(ms)
+	if err != nil {
+		a.toast = locales.ToastMuteFailed(err.Error())
+		return
+	}
+
+	if all {
+		a.unmute(ms)
+	} else {
+		a.mute(ms)
+	}
+}
+
+// allMuted tells whether all of ms are in muted conversations. The menu
+// and the buttons ask on every build, so it keeps the answer until
+// reloadMail.
+func (a *app) allMuted(ms []store.Message) (bool, error) {
+	ids := idsOf(ms)
+	of := fmt.Sprint(ids)
+	if of == a.mutedOf {
+		return a.mutedAll, nil
+	}
+
+	muted, err := a.st.Muted(ids)
+	if err != nil {
+		return false, err
+	}
+
+	a.mutedOf, a.mutedAll = of, len(ids) > 0 && !slices.ContainsFunc(ids, func(id int64) bool { return !muted[id] })
+
+	return a.mutedAll, nil
+}
+
+// threadsOf are the conversations of ms.
+func threadsOf(ms []store.Message) []int64 {
+	var out []int64
+	for _, m := range ms {
+		out = append(out, m.Thread)
+	}
+
+	return out
+}
+
+// mute mutes the conversations of ms, so their new replies skip the
+// Inbox, and archives their mail in the Inbox. Undo unmutes them too.
+func (a *app) mute(ms []store.Message) {
+	refs, err := a.st.Mute(threadsOf(ms))
+	switch {
+	case errors.Is(err, store.ErrNoMessageID):
+		a.toast = locales.ToastMuteNoMessageID()
+		return
+	case err != nil:
+		a.toast = locales.ToastMuteFailed(err.Error())
+		return
+	}
+
+	a.mutedOf = ""
+
+	inbox, err := a.st.InboxOf(threadsOf(ms))
+	if err != nil {
+		a.toast = locales.ToastMoveFailed(err.Error())
+		return
+	}
+
+	a.undo = nil
+	if a.move(inbox, 0, "archive", locales.ToastMuted()) != nil {
+		return
+	}
+
+	if a.undo == nil { // nothing left the Inbox
+		a.reloadMail()
+		a.toast = locales.ToastMuted()
+		return
+	}
+
+	a.undo.also = func() error { return a.st.Unmute(nil, refs) }
+}
+
+func (a *app) unmute(ms []store.Message) {
+	if err := a.st.Unmute(threadsOf(ms), nil); err != nil {
+		a.toast = locales.ToastUnmuteFailed(err.Error())
+		return
+	}
+
+	a.reloadMail()
+	a.toast = locales.ToastUnmuted()
+}
+
+// isMuted tells whether the conversation of ms is muted.
+func (a *app) isMuted(ms []store.Message) bool {
+	muted, err := a.st.Muted(idsOf(ms))
+	return err == nil && len(muted) > 0
+}
+
+// muteLabel names toggleMute for ms.
+func (a *app) muteLabel(ms []store.Message) string {
+	if all, _ := a.allMuted(ms); all {
+		return locales.ActionUnmute()
+	}
+
+	return locales.ActionMute()
 }
 
 // askSnooze asks until when to snooze ms.
@@ -728,6 +862,10 @@ func (a *app) messageMenu(m *ui.Menu, row store.Message) {
 	m.Submenu(locales.ActionMoveTo(), func(sub *ui.Menu) { a.moveMenu(sub, ms) })
 	m.Submenu(locales.ActionSnooze(), func(sub *ui.Menu) { a.snoozeMenu(sub, ms) })
 
+	if m.Item(a.muteLabel(ms)).Shortcut(bound("M")).Chosen() {
+		a.toggleMute(ms)
+	}
+
 	if len(ms) == 1 && m.Item(locales.ActionSaveEML()).Chosen() {
 		a.saveEML(row)
 	}
@@ -780,6 +918,11 @@ func (a *app) actionButtons(c *ui.Context) {
 
 	buttonMenu(c, iconButton(c, moveIcon, locales.ActionMove(), locales.ActionMoveTip()), func(m *ui.Menu) { a.moveMenu(m, ms) })
 	buttonMenu(c, iconButton(c, clockIcon, locales.ActionSnooze(), locales.ActionSnoozeTip()), func(m *ui.Menu) { a.snoozeMenu(m, ms) })
+
+	mute := a.muteLabel(ms)
+	if iconButton(c, muteIcon, mute, locales.ActionWithKey(mute, "m")).Clicked() {
+		a.toggleMute(ms)
+	}
 }
 
 // manyChosen is the message pane while several rows are chosen.
