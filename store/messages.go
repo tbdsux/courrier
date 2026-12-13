@@ -181,10 +181,10 @@ func (s *Store) UIDRange(account int64, path string) (oldest, newest uint32, err
 // headerStmt inserts h into the folder that the folderID args name, as
 // uid, an SQL expression of uargs; a message cached already takes its flags.
 func headerStmt(fargs []any, uid string, uargs []any, h mail.Header) sqlite.Statement {
-	return sqlite.Statement{SQL: `INSERT INTO messages (folder_id, uid, message_id, from_name, from_addr, to_addrs, cc_addrs, subject, date, seen, flagged, answered, size, has_attach, snippet)
-VALUES (` + folderID + `, ` + uid + `, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	return sqlite.Statement{SQL: `INSERT INTO messages (folder_id, uid, message_id, from_name, from_addr, to_addrs, cc_addrs, subject, date, seen, flagged, answered, size, has_attach, snippet, refs)
+VALUES (` + folderID + `, ` + uid + `, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (folder_id, uid) DO UPDATE SET seen = excluded.seen, flagged = excluded.flagged, answered = excluded.answered`,
-		Args: append(append(fargs, uargs...), h.MessageID, h.FromName, h.FromAddr, h.To, h.Cc, h.Subject, h.Date.Unix(), h.Seen, h.Flagged, h.Answered, h.Size, h.HasAttach, h.Snippet)}
+		Args: append(append(fargs, uargs...), h.MessageID, h.FromName, h.FromAddr, h.To, h.Cc, h.Subject, h.Date.Unix(), h.Seen, h.Flagged, h.Answered, h.Size, h.HasAttach, h.Snippet, jsonList(h.Refs))}
 }
 
 // seenStmt counts a message from h's sender in contacts, unless it sits in

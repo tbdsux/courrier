@@ -1,7 +1,10 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -9,13 +12,19 @@ import (
 	courrier "courrier/mail"
 	"courrier/store"
 
+	"github.com/egoist/mygo/plugins/sqlite"
 	"github.com/egoist/mygo/ui"
 )
 
 // actionsApp is an offline app with an IMAP account: an Inbox of three
 // unread messages, the newest first, and a Trash of one.
 func actionsApp(t *testing.T) (*app, *ui.Tester, *store.Store, int64) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"), memSecrets{})
+	return actionsAppAt(t, filepath.Join(t.TempDir(), "t.db"))
+}
+
+// actionsAppAt is actionsApp on the database at path.
+func actionsAppAt(t *testing.T, path string) (*app, *ui.Tester, *store.Store, int64) {
+	st, err := store.Open(path, memSecrets{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,5 +458,220 @@ func TestConversation(t *testing.T) {
 
 	if len(a.msgs) != 2 {
 		t.Errorf("ungrouped %q", subjectsShown(a))
+	}
+}
+
+func TestMuteConversation(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	shown := notified(a)
+	day := time.Date(2026, 10, 20, 10, 0, 0, 0, time.Local)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 4, FromName: "Eve", MessageID: "trip@x", Subject: "Trip", Date: day.Add(3 * time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+
+	// Without a Message-ID, no reply could name it: it isn't muted.
+	click(t, tt, 0, "Newest")
+	key(tt, 0, ui.KeyM)
+
+	if got := subjectsShown(a); got != "Trip,Newest,Launch plan,Oldest" || !tt.HasText("This conversation can't be muted: its mail has no Message-ID.") {
+		t.Fatalf("muted without a Message-ID: %s %v", got, tt.Texts())
+	}
+
+	click(t, tt, 0, "Trip")
+	key(tt, 0, ui.KeyM)
+
+	if got := subjectsShown(a); got != "Newest,Launch plan,Oldest" || !tt.HasText("Muted") {
+		t.Fatalf("after muting: %s", got)
+	}
+
+	// Undo brings it back, unmuted.
+	click(t, tt, 0, "Undo")
+	trip, _, _ := st.MessageByUID(acc, "INBOX", 4)
+	if muted, _ := st.Muted([]int64{trip.ID}); subjectsShown(a) != "Trip,Newest,Launch plan,Oldest" || len(muted) > 0 {
+		t.Fatalf("after undo: %s, muted %v", subjectsShown(a), muted)
+	}
+
+	// Undo unmutes it even once the server moved it beyond undoing.
+	click(t, tt, 0, "Trip")
+	key(tt, 0, ui.KeyM)
+	as, _ := st.Actions(acc)
+	for _, x := range as {
+		if err := st.ActionDone(x.ID, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	click(t, tt, 0, "Undo")
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 6, FromName: "Eve", MessageID: "trip@x", Subject: "Trip", Date: day.Add(3 * time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	trip, _, _ = st.MessageByUID(acc, "INBOX", 6)
+	if muted, _ := st.Muted([]int64{trip.ID}); len(muted) > 0 || !tt.HasText("Couldn't undo") {
+		t.Fatalf("after a failed undo: muted %v, %v", muted, tt.Texts())
+	}
+
+	// Muted, it says so when open, and unmutes from there.
+	if _, err := st.Mute([]int64{trip.Thread}); err != nil {
+		t.Fatal(err)
+	}
+
+	click(t, tt, 0, "Trip")
+
+	if !tt.HasText("You muted this conversation") {
+		t.Fatalf("no note: %v", tt.Texts())
+	}
+
+	click(t, tt, 0, "Unmute")
+
+	if muted, _ := st.Muted([]int64{trip.ID}); tt.HasText("You muted this conversation") || len(muted) > 0 {
+		t.Errorf("still muted: %v", muted)
+	}
+
+	// Muted again, a reply skips the Inbox, read and unannounced.
+	click(t, tt, 0, "Trip")
+	key(tt, 0, ui.KeyM)
+
+	if subjectsShown(a) != "Newest,Launch plan,Oldest" {
+		t.Fatalf("not archived: %s", subjectsShown(a))
+	}
+
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 5, FromName: "Eve", MessageID: "re-trip@x", Refs: []string{"trip@x"}, Subject: "Re: Trip", Date: day.Add(4 * time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.notifyNew(acc, a.sortNew(a.newMail(acc, []courrier.NewMail{{Path: "INBOX", UIDs: []uint32{5}}})))
+
+	if len(*shown) != 0 {
+		t.Errorf("notified %+v", *shown)
+	}
+
+	if _, ok, _ := st.MessageByUID(acc, "INBOX", 5); ok {
+		t.Error("the muted reply stays in the Inbox")
+	}
+}
+
+// Muting a message archives its whole conversation's Inbox mail, the list
+// showing messages, not conversations.
+func TestMuteArchivesConversation(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	a.set.Threads = false
+	day := time.Date(2026, 10, 20, 10, 0, 0, 0, time.Local)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{
+		{UID: 4, FromName: "Eve", MessageID: "trip@x", Subject: "Trip", Date: day.Add(3 * time.Hour)},
+		{UID: 5, FromName: "Ann", MessageID: "re-trip@x", Refs: []string{"trip@x"}, Subject: "Re: Trip", Date: day.Add(4 * time.Hour)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	click(t, tt, 0, "Re: Trip")
+	key(tt, 0, ui.KeyM)
+
+	if got := subjectsShown(a); got != "Newest,Launch plan,Oldest" {
+		t.Errorf("left in the Inbox: %s", got)
+	}
+}
+
+// When the archive fails, muting says so, not "Muted".
+func TestMuteArchiveFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.db")
+	a, tt, st, acc := actionsAppAt(t, path)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 4, FromName: "Eve", MessageID: "trip@x", Subject: "Trip"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := sqlite.Open(context.Background(), path, sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer db.Close()
+
+	if _, err := db.Execute(context.Background(), "CREATE TRIGGER full BEFORE INSERT ON actions WHEN NEW.op = 'move' BEGIN SELECT RAISE(ABORT, 'disk full'); END"); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	click(t, tt, 0, "Trip")
+	key(tt, 0, ui.KeyM)
+
+	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Couldn't move:") }) || tt.HasText("Muted") {
+		t.Errorf("toasts %v", tt.Texts())
+	}
+}
+
+// Rows of muted conversations say Unmute, open or not, and unmute.
+func TestMuteLabel(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{
+		{UID: 4, FromName: "Eve", MessageID: "trip@x", Subject: "Trip"},
+		{UID: 5, FromName: "Eve", MessageID: "talk@x", Subject: "Talk"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	trip, _, _ := st.MessageByUID(acc, "INBOX", 4)
+	talk, _, _ := st.MessageByUID(acc, "INBOX", 5)
+	if _, err := st.Mute([]int64{trip.Thread, talk.Thread}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadMail()
+	tt.Frame()
+	click(t, tt, 0, "Trip")
+	click(t, tt, ui.Cmd, "Talk")
+
+	if !tt.HasText("Unmute") || tt.HasText("Mute") {
+		t.Fatalf("buttons: %v", tt.Texts())
+	}
+
+	key(tt, 0, ui.KeyM)
+
+	if muted, _ := st.Muted([]int64{trip.ID, talk.ID}); len(muted) > 0 {
+		t.Errorf("still muted: %v", muted)
+	}
+}
+
+// A saved shortcut keeps its key when a new one comes with it as default:
+// the new one is left without, and the user told, once.
+func TestShortcutsNewDefaultTaken(t *testing.T) {
+	a, tt, st, _ := actionsApp(t)
+	if err := st.SetPref("ui.shortcuts", `{"V":[0,`+strconv.Itoa(int(ui.KeyM))+`]}`); err != nil { // Move to… on M, from before M muted
+		t.Fatal(err)
+	}
+
+	a.loadShortcuts()
+	tt.Frame()
+
+	if !tt.HasText("M is already Move to…, so Mute or unmute has no shortcut: set one in Settings.") {
+		t.Errorf("not told: %v", tt.Texts())
+	}
+
+	click(t, tt, 0, "Oldest")
+	key(tt, 0, ui.KeyM)
+
+	if _, k := bound("M"); !a.movePick || k != ui.KeyUnknown {
+		t.Fatalf("M moves %v, mute on %v", a.movePick, k)
+	}
+
+	a.loadShortcuts() // as at the next launch
+	if _, k := bound("M"); a.toast != "" || k != ui.KeyUnknown {
+		t.Errorf("again: %q, mute on %v", a.toast, k)
+	}
+
+	a.sel = "general"
+	tt.SetSize(1100, 2600) // the whole shortcut list
+	tt.Frame()
+
+	if !tt.HasText("—") {
+		t.Errorf("no key to set in Settings: %v", tt.Texts())
 	}
 }

@@ -82,6 +82,8 @@ type app struct {
 	opening      map[string]bool                          // attachments being fetched to open, by message ID and part
 	pickDir      func(title string) (string, error)       // asks for a folder; "" when canceled
 	undo         *undoMove                                // a move just made, for its Undo toast
+	mutedOf      string                                   // the rows allMuted last told of, by ID; "" to ask again
+	mutedAll     bool
 	askExpunge   bool
 	expunging    []store.Message
 	askBlock     bool // the alert before blocking the sender of blocking
@@ -190,7 +192,7 @@ func (a *app) view(c *ui.Context) {
 
 	for _, k := range shortcuts {
 		// The menu bar's items take the shortcuts they show.
-		if k.window && len(a.accounts) > 0 && (a.setMenu == nil || accel(k.keys) == "") {
+		if k.window && k.key != ui.KeyUnknown && len(a.accounts) > 0 && (a.setMenu == nil || accel(k.keys) == "") {
 			c.OnShortcut(k.mods, k.key, func() { k.run(a) })
 		}
 	}

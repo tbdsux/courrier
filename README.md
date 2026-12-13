@@ -26,6 +26,7 @@ show HTML mail in a sandbox (no scripts, no remote images unless you allow them)
   move without a connection; actions and sent mail go out once you're back
   online. Drafts survive a crash or a quit.
 - **Conversations**: replies grouped into one thread, your own included.
+  Mute one to archive it and keep its new replies out of the Inbox.
 - **Search**: instant local search, and server search for older mail.
 - **Reading**: one-click unsubscribe, calendar invites at a glance, print,
   and text zoom. Mail from no-reply addresses says so, and offers no reply
@@ -57,7 +58,7 @@ show HTML mail in a sandbox (no scripts, no remote images unless you allow them)
 | `J` / `K` | Next / previous message | `R` | Reply |
 | `U` | Mark read / unread | `A` | Reply all |
 | `S` | Flag / unflag | `F` | Forward |
-| `!` | Junk / not junk | | |
+| `!` | Junk / not junk | `M` | Mute / unmute |
 | `E` | Archive | `Z` | Snooze |
 | `#`, `Delete`, `⌫` | Delete | `V` | Move to… |
 | `⌘N` / `Ctrl+N` | New message | `⌘F` / `Ctrl+F` | Search |
