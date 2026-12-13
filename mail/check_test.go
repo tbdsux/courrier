@@ -12,6 +12,12 @@ import (
 // fakeServer answers each line the client sends with reply(line), after
 // sending greet. It serves connections until the test ends.
 func fakeServer(t testing.TB, greet string, reply func(line string) string) int {
+	return fakeConnServer(t, greet, func() func(string) string { return reply })
+}
+
+// fakeConnServer is fakeServer with a reply from newReply for each
+// connection, for fakes that keep state per connection.
+func fakeConnServer(t testing.TB, greet string, newReply func() func(line string) string) int {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -28,6 +34,7 @@ func fakeServer(t testing.TB, greet string, reply func(line string) string) int 
 
 			go func() {
 				defer conn.Close()
+				reply := newReply()
 				conn.Write([]byte(greet + "\r\n"))
 				r := bufio.NewReader(conn)
 				for {
@@ -49,32 +56,36 @@ func fakeServer(t testing.TB, greet string, reply func(line string) string) int 
 
 // imapServer accepts user "jane" with password "secret".
 func imapServer(t *testing.T) int {
-	var user string
-	step := 0
-	return fakeServer(t, "* OK ready", func(l string) string {
-		switch {
-		case strings.HasPrefix(l, "a1 LOGIN"):
-			step = 1
-			return "+ go on"
+	// The state is per connection: a check's LOGOUT, which it doesn't wait
+	// for, can reach the server during the next check's LOGIN.
+	return fakeConnServer(t, "* OK ready", func() func(string) string {
+		var user string
+		step := 0
+		return func(l string) string {
+			switch {
+			case strings.HasPrefix(l, "a1 LOGIN"):
+				step = 1
+				return "+ go on"
 
-		case step == 1:
-			user, _, _ = strings.Cut(l, " {")
-			step = 2
-			return "+ go on"
+			case step == 1:
+				user, _, _ = strings.Cut(l, " {")
+				step = 2
+				return "+ go on"
 
-		case step == 2:
-			step = 0
+			case step == 2:
+				step = 0
 
-			if user == "jane" && l == "secret" {
-				return "a1 OK logged in"
+				if user == "jane" && l == "secret" {
+					return "a1 OK logged in"
+				}
+
+				return "a1 NO [AUTHENTICATIONFAILED] Invalid credentials"
+
+			case strings.HasPrefix(l, "a2 LOGOUT"):
+				return "a2 OK bye"
 			}
-
-			return "a1 NO [AUTHENTICATIONFAILED] Invalid credentials"
-
-		case strings.HasPrefix(l, "a2 LOGOUT"):
-			return "a2 OK bye"
+			return ""
 		}
-		return ""
 	})
 }
 
