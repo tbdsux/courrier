@@ -17,15 +17,18 @@ func (a *app) blockable(m store.Message) bool {
 	return store.Blockable(m.FromAddr) && !slices.ContainsFunc(a.myAddrs(), func(s string) bool { return strings.EqualFold(s, m.FromAddr) })
 }
 
-// blocker is the rule, on, that blocks m's sender.
-func (a *app) blocker(m store.Message) (store.Rule, bool) {
-	r, ok := store.Blocker(a.rules, m.AccountID, m.FromAddr)
-	return r, ok && r.Enabled
+// blockers are the rules that block m's sender, when one of them is on.
+func (a *app) blockers(m store.Message) []store.Rule {
+	if rs := store.Blockers(a.rules, m.AccountID, m.FromAddr); len(rs) > 0 && rs[0].Enabled {
+		return rs
+	}
+
+	return nil
 }
 
 // blockLabel names toggleBlock for m: Unblock when its sender is blocked.
 func (a *app) blockLabel(m store.Message) string {
-	if _, ok := a.blocker(m); ok {
+	if len(a.blockers(m)) > 0 {
 		return locales.ActionUnblock(m.FromAddr)
 	}
 
@@ -34,7 +37,7 @@ func (a *app) blockLabel(m store.Message) string {
 
 // blockIcon draws toggleBlock for m.
 func (a *app) blockIcon(m store.Message) *ui.SVG {
-	if _, ok := a.blocker(m); ok {
+	if len(a.blockers(m)) > 0 {
 		return userIcon
 	}
 
@@ -43,8 +46,8 @@ func (a *app) blockIcon(m store.Message) *ui.SVG {
 
 // toggleBlock unblocks m's sender, or asks before blocking it.
 func (a *app) toggleBlock(m store.Message) {
-	if r, ok := a.blocker(m); ok {
-		a.unblock(r, m.FromAddr)
+	if rs := a.blockers(m); len(rs) > 0 {
+		a.unblock(rs, m.FromAddr)
 		return
 	}
 
@@ -92,13 +95,17 @@ func (a *app) block(m store.Message) {
 	a.move(ms, 0, "junk", locales.ToastBlocked(m.FromAddr)) // as junk does
 }
 
-func (a *app) unblock(r store.Rule, addr string) {
-	if err := a.st.DeleteRule(r.ID); err != nil {
-		a.toast = locales.CommonDeleteFailed(err.Error())
-		return
+// unblock deletes rs, every rule that blocks addr.
+func (a *app) unblock(rs []store.Rule, addr string) {
+	defer a.reloadRules()
+
+	for _, r := range rs {
+		if err := a.st.DeleteRule(r.ID); err != nil {
+			a.toast = locales.CommonDeleteFailed(err.Error())
+			return
+		}
 	}
 
-	a.reloadRules()
 	a.toast = locales.ToastUnblocked(addr)
 }
 

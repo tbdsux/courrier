@@ -92,15 +92,21 @@ func Blockable(addr string) bool {
 	return ok && s == strings.ToLower(addr)
 }
 
-// Blocker is the rule of rules that sends account's mail from addr to Junk.
-func Blocker(rules []Rule, account int64, addr string) (Rule, bool) {
+// Blockers are the rules of rules that send account's mail from addr to
+// Junk, the enabled ones first.
+func Blockers(rules []Rule, account int64, addr string) []Rule {
+	var on, off []Rule
 	for _, r := range rules {
-		if r.AccountID == account && strings.EqualFold(r.Query, BlockQuery(addr)) && slices.Contains(r.Actions, RuleAction{Op: "junk"}) {
-			return r, true
+		if (r.AccountID == account || r.AccountID == 0) && strings.EqualFold(r.Query, BlockQuery(addr)) && slices.Contains(r.Actions, RuleAction{Op: "junk"}) {
+			if r.Enabled {
+				on = append(on, r)
+			} else {
+				off = append(off, r)
+			}
 		}
 	}
 
-	return Rule{}, false
+	return append(on, off...)
 }
 
 // Block sends account's mail from addr to Junk, without a notification,
@@ -116,9 +122,9 @@ func (s *Store) Block(account int64, addr, name string) (Rule, error) {
 		return Rule{}, err
 	}
 
-	r, ok := Blocker(rs, account, addr)
-	if !ok {
-		r = Rule{AccountID: account, Name: name, Query: BlockQuery(addr), Actions: []RuleAction{{Op: "quiet"}, {Op: "junk"}}}
+	r := Rule{AccountID: account, Name: name, Query: BlockQuery(addr), Actions: []RuleAction{{Op: "quiet"}, {Op: "junk"}}}
+	if bs := Blockers(rs, account, addr); len(bs) > 0 {
+		r = bs[0]
 	}
 
 	r.Enabled = true

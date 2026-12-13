@@ -105,11 +105,11 @@ func TestBlock(t *testing.T) {
 	must(t, err)
 
 	rs, _ := s.Rules()
-	if got, ok := Blocker(rs, acc, "spam@x.com"); !ok || got.ID != r.ID || !got.Enabled || got.Name != "Block spam@x.com" {
-		t.Fatalf("blocker %+v in %+v", got, rs)
+	if got := Blockers(rs, acc, "spam@x.com"); len(got) != 1 || got[0].ID != r.ID || !got[0].Enabled || got[0].Name != "Block spam@x.com" {
+		t.Fatalf("blockers %+v in %+v", got, rs)
 	}
 
-	if _, ok := Blocker(rs, acc+1, "spam@x.com"); ok {
+	if got := Blockers(rs, acc+1, "spam@x.com"); len(got) != 0 {
 		t.Error("blocks the address for another account")
 	}
 

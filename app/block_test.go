@@ -7,6 +7,7 @@ import (
 	"time"
 
 	courrier "courrier/mail"
+	"courrier/store"
 )
 
 func TestBlockSender(t *testing.T) {
@@ -120,5 +121,36 @@ func TestBlockOddSender(t *testing.T) {
 
 	if menu := tt.Menu(); slices.ContainsFunc(menu, func(s string) bool { return strings.HasPrefix(s, "Block") }) {
 		t.Errorf("menu %v", menu)
+	}
+}
+
+func TestUnblockEveryRule(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+
+	// An old block, off, and one moved to every account, on.
+	junk := []store.RuleAction{{Op: "junk"}}
+	off := store.Rule{AccountID: acc, Name: "Block bob@example.com", Query: "from:<bob@example.com>", Actions: junk}
+	all := store.Rule{Name: "Block bob@example.com", Query: "from:<bob@example.com>", Actions: junk, Enabled: true}
+	for _, r := range []*store.Rule{&off, &all} {
+		if err := st.SaveRule(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	a.reloadRules()
+	tt.Frame()
+
+	if err := tt.RightClick("Launch plan"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := tt.ChooseMenuItem("Unblock bob@example.com"); err != nil {
+		t.Fatalf("%v in %v", err, tt.Menu())
+	}
+
+	tt.Frame()
+
+	if rs, _ := st.Rules(); len(rs) != 0 {
+		t.Errorf("left %+v", rs)
 	}
 }
