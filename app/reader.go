@@ -470,10 +470,11 @@ func attachmentName(s string) string {
 // audio and video, whose usual apps run no code from the file. The rest,
 // and names with no extension, which some systems type by their content,
 // are only saved: a list of what runs code is never complete. Left out on
-// purpose: Word, Excel and PowerPoint's older and macro formats, which
-// carry macros, and HTML, SVG and XML, which a browser opens with scripts.
+// purpose: Word, Excel and PowerPoint's older and macro formats and the
+// OpenDocument ones, which carry macros, and HTML, SVG and XML, which a
+// browser opens with scripts.
 var opensSafely = strings.Fields(`
-	.pdf .txt .md .csv .rtf .docx .xlsx .pptx .odt .ods .odp .odg .pages .numbers .key
+	.pdf .txt .md .csv .rtf .docx .xlsx .pptx .pages .numbers .key
 	.png .jpg .jpeg .gif .webp .heic .heif .avif .bmp .tif .tiff
 	.mp3 .m4a .aac .wav .flac .ogg .opus .mp4 .m4v .mov .webm .mkv .avi`)
 

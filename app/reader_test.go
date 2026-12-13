@@ -56,6 +56,8 @@ func TestCanOpen(t *testing.T) {
 		"feed.xml":             false,
 		"macros.docm":          false,
 		"old.xls":              false,
+		"budget.ods":           false,
+		"letter.odt":           false,
 		"attachment":           false,
 		"invoice.dat":          false,
 	} {
