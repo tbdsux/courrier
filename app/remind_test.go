@@ -118,3 +118,57 @@ func TestRemindIfNoReply(t *testing.T) {
 		t.Errorf("flagged %v, notified %+v", m.Flagged, *shown)
 	}
 }
+
+// The reminder note coming and going, as on the minute tick, leaves the
+// reply under the message as it was: focused, with what's typed.
+func TestReminderNoteKeepsReply(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	must := func(err error) {
+		t.Helper()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(st.SetFolders(acc, []courrier.Folder{{Path: "Sent", Special: "sent", UIDValidity: 1}}))
+	must(st.AddHeaders(acc, "Sent", []courrier.Header{{UID: 1, MessageID: "p@x", FromAddr: "jane@example.com", To: "ann@example.com",
+		Subject: "Proposal", Date: time.Now().Add(-time.Hour), Flags: courrier.Flags{Seen: true}}}))
+	fs, err := st.Folders()
+	must(err)
+
+	for _, f := range fs {
+		if f.Special == "sent" {
+			a.sel = fmt.Sprint("f:", f.ID)
+		}
+	}
+
+	a.load()
+	tt.Frame()
+	click(t, tt, 0, "Proposal")
+	sent := a.targets()[0]
+	a.respond("all")
+	tt.Frame()
+	must(tt.Click("Message"))
+	tt.Type("X")
+	tt.Frame()
+
+	for _, due := range []time.Time{time.Now().Add(time.Hour), {}} {
+		if due.IsZero() {
+			must(st.CancelReminder(sent.AccountID, sent.MessageID))
+		} else {
+			must(st.Remind(sent, due))
+		}
+
+		a.loadReminders()
+		tt.Frame()
+		tt.Type("Y")
+		tt.Frame()
+
+		if s := a.reply.doc.Text().String(); !strings.Contains(s, "XY") || !tt.Focused("Message") {
+			t.Fatalf("reminder %v: text %q, focused %v", due, s, tt.Focused("Message"))
+		}
+
+		tt.Type("X")
+		tt.Frame()
+	}
+}

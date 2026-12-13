@@ -160,25 +160,29 @@ func (a *app) trustNotes(c *ui.Context, r *reader) {
 }
 
 // reminderNote says when my message in r's conversation comes back if no
-// one replies, and offers to cancel that.
+// one replies, and offers to cancel that. Its slot stays when there's no
+// note, so what follows, as the reply being written, keeps its place and
+// state (focus, caret) when the note comes and goes on the minute tick.
 func (a *app) reminderNote(c *ui.Context, r *reader) {
-	for _, m := range slices.Backward(r.thread) {
-		due, ok := a.reminder(m)
-		if !ok {
-			continue
-		}
-
-		t := c.Theme()
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 24).Background(t.Accent.Alpha(0.12)).Children(func() {
-			ui.Text(c, locales.NoteRemind(laterLabel(due, time.Now()))).Wrap().Grow(1).Shrink(1)
-
-			if ui.Button(c, locales.RemindCancel()).Clicked() {
-				a.cancelReminder(m)
+	ui.Column(c).Children(func() {
+		for _, m := range slices.Backward(r.thread) {
+			due, ok := a.reminder(m)
+			if !ok {
+				continue
 			}
-		})
 
-		return
-	}
+			t := c.Theme()
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 24).Background(t.Accent.Alpha(0.12)).Children(func() {
+				ui.Text(c, locales.NoteRemind(laterLabel(due, time.Now()))).Wrap().Grow(1).Shrink(1)
+
+				if ui.Button(c, locales.RemindCancel()).Clicked() {
+					a.cancelReminder(m)
+				}
+			})
+
+			return
+		}
+	})
 }
 
 // pageNotes writes m's notes for the conversation's page, but for the
