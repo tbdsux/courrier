@@ -283,6 +283,7 @@
   "notePGPSigned": "已使用 PGP 签名。Courrier 暂时无法验证 PGP 签名。",
   "noteSMIMEBad": "不要信任此邮件的 S/MIME 签名：{problem}。",
   "noteSMIMEGood": "由 {signer} 签名（S/MIME）。签名有效。",
+  "noteTrackers": "{count, plural, other {已拦截 # 个会在你打开邮件时通知发件人的跟踪器。}}",
   "noteWhoItSays": "所声称的发件人",
   "notifyNewMessages": "{count, plural, other {# 封新邮件}}",
   "notifySendersAndOthers": "{senders} 等人",

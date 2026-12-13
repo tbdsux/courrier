@@ -1,10 +1,13 @@
 package mail
 
 import (
+	"cmp"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/idna"
@@ -207,7 +210,7 @@ func mislink(text, href string) (Mislink, bool) {
 		return Mislink{}, false
 	}
 
-	target := browserHost(href)
+	target, _ := browserURL(href)
 	if target == "" {
 		return Mislink{}, false
 	}
@@ -220,21 +223,31 @@ func mislink(text, href string) (Mislink, bool) {
 	return Mislink{Shown: s, Target: target}, true
 }
 
-// browserHost is the host a browser goes to for an http(s) href, "" for
-// any other. url.Parse refuses or misreads what browsers mend (tabs and
-// newlines, "\" for "/", missing slashes, a %-encoded host), and browsers
-// report a host in punycode, which a click is matched against.
-func browserHost(href string) string {
+// browserURL is the host and path a browser goes to for an http(s) href,
+// "" for any other. url.Parse refuses or misreads what browsers mend (tabs
+// and newlines, "\" for "/", missing slashes, a %-encoded host), and
+// browsers report a host in punycode, which a click is matched against.
+// The path has no doubled slashes, which servers take as one.
+func browserURL(href string) (host, path string) {
 	s := strings.TrimFunc(href, func(r rune) bool { return r <= ' ' })
-	s = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(s)
+	s = strings.NewReplacer("\t", "", "\n", "", "\r", "", `\`, "/").Replace(s)
 	scheme, rest, ok := strings.Cut(s, ":")
 	if !ok || !strings.EqualFold(scheme, "http") && !strings.EqualFold(scheme, "https") {
-		return ""
+		return "", ""
 	}
 
-	rest = strings.TrimLeft(rest, `/\`)
-	if i := strings.IndexAny(rest, `/\?#`); i >= 0 {
+	if i := strings.IndexAny(rest, "?#"); i >= 0 {
 		rest = rest[:i]
+	}
+
+	rest, path, _ = strings.Cut(strings.TrimLeft(rest, "/"), "/")
+	path = "/" + path
+	for strings.Contains(path, "//") {
+		path = strings.ReplaceAll(path, "//", "/")
+	}
+
+	if p, err := url.PathUnescape(path); err == nil {
+		path = p
 	}
 
 	rest = rest[strings.LastIndex(rest, "@")+1:] // what's before is a user name
@@ -242,12 +255,12 @@ func browserHost(href string) string {
 		rest = u
 	}
 
-	host := (&url.URL{Host: rest}).Hostname()
+	host = (&url.URL{Host: rest}).Hostname()
 	if a, err := idna.Lookup.ToASCII(host); err == nil {
 		host = a
 	}
 
-	return strings.ToLower(host)
+	return strings.ToLower(host), path
 }
 
 // site is the domain a host belongs to: "mail.example.co.uk" is "example.co.uk".
@@ -258,4 +271,135 @@ func site(host string) string {
 	}
 
 	return host
+}
+
+// trackerURLs are images known only to tell the sender a message was
+// opened: a host it ends with ("" for any, a prefix when it ends in ".")
+// and a path it starts with. An image proxy, as Gmail's, is none.
+var trackerURLs = []struct{ host, path string }{
+	{"list-manage.com", "/track/open"}, // Mailchimp
+	{"", "/wf/open"},                   // SendGrid, on any domain the sender brands
+	{"email.", "/o/"},                  // Mailgun's tracking domain
+	{"r.superhuman.com", "/"},
+	{"t.yesware.com", "/"},
+	{"mailtrack.io", "/trace/"},
+}
+
+// imageAttrs are the attributes an element loads an image from, by its
+// name. An "image" is SVG's: HTML reads <image> as <img>.
+var imageAttrs = map[string][]string{"img": {"src", "srcset"}, "image": {"href"}, "input": {"src"}, "video": {"poster"}}
+
+// IsTracker tells whether an element is a remote image that tells the
+// sender a message was opened: one a pixel at most, or from a known
+// tracker. Hidden doesn't count: a style sheet may show it, for dark mode
+// or on a phone.
+func IsTracker(n *html.Node) bool {
+	keys := imageAttrs[n.Data]
+	if n.Type != html.ElementNode || len(keys) == 0 {
+		return false
+	}
+
+	urls := imageURLs(n, keys)
+	if n.Data == "img" && n.Parent != nil && n.Parent.Data == "picture" { // the sources before it load in its place
+		for s := n.PrevSibling; s != nil; s = s.PrevSibling {
+			if s.Type == html.ElementNode && s.Data == "source" {
+				urls = append(urls, imageURLs(s, keys)...)
+			}
+		}
+	}
+
+	remote := false
+	for _, u := range urls {
+		host, path := browserURL(u)
+		if host == "" { // cid: and data: images come with the message
+			continue
+		}
+
+		if knownTracker(host, path) {
+			return true
+		}
+
+		remote = true
+	}
+
+	return remote && tinyBox(n.Attr)
+}
+
+// imageURLs are the addresses an element loads from its attributes keys
+// (xlink:href is an href), each of a srcset's among them.
+func imageURLs(n *html.Node, keys []string) []string {
+	var out []string
+	for _, at := range n.Attr {
+		switch {
+		case !slices.Contains(keys, at.Key):
+
+		case at.Key == "srcset": // a comma in an address only cuts it short: its host and the start of its path stay
+			out = append(out, strings.FieldsFunc(at.Val, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })...)
+
+		default:
+			out = append(out, at.Val)
+		}
+	}
+
+	return out
+}
+
+// knownTracker tells whether trackerURLs has an address.
+func knownTracker(host, path string) bool {
+	return slices.ContainsFunc(trackerURLs, func(t struct{ host, path string }) bool {
+		onHost := t.host == "" || host == t.host || strings.HasSuffix(host, "."+t.host) ||
+			strings.HasSuffix(t.host, ".") && strings.HasPrefix(host, t.host)
+
+		return onHost && strings.HasPrefix(path, t.path)
+	})
+}
+
+// tinyBox tells whether attributes size an element a pixel at most each
+// way, or one way with the other left to the image: a 600×1 line or a
+// 1×20 spacer isn't one. Its inline style wins over width and height.
+func tinyBox(attrs []html.Attribute) bool {
+	attr, style := map[string]string{}, map[string]string{}
+	for _, at := range attrs {
+		switch at.Key {
+		case "width", "height":
+			attr[at.Key] = strings.TrimSpace(at.Val)
+
+		case "style":
+			for _, d := range strings.Split(at.Val, ";") {
+				prop, val, _ := strings.Cut(d, ":")
+				if prop = strings.ToLower(strings.TrimSpace(prop)); prop == "width" || prop == "height" {
+					style[prop] = strings.TrimSpace(val)
+				}
+			}
+		}
+	}
+
+	w, h := cmp.Or(style["width"], attr["width"]), cmp.Or(style["height"], attr["height"])
+
+	return (tinySize(w) || tinySize(h)) && (w == "" || tinySize(w)) && (h == "" || tinySize(h))
+}
+
+// tinySize tells a CSS or HTML length of at most one pixel: "0", "1px".
+func tinySize(v string) bool {
+	v = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(v), "!important"))
+	n, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(v, "px")), 64)
+
+	return err == nil && n <= 1
+}
+
+// trackers counts the images of HTML that tell the sender it was opened.
+func trackers(src string) int {
+	doc, err := html.Parse(strings.NewReader(src))
+	if err != nil {
+		return 0
+	}
+
+	n := 0
+	for d := range doc.Descendants() {
+		if IsTracker(d) {
+			n++
+		}
+	}
+
+	return n
 }

@@ -338,6 +338,7 @@
   "notePGPSigned": "PGP로 서명되었습니다. Courrier는 아직 PGP 서명을 확인할 수 없습니다.",
   "noteSMIMEBad": "이 메시지의 S/MIME 서명을 신뢰하지 마세요: {problem}.",
   "noteSMIMEGood": "{signer} 님이 서명했습니다(S/MIME). 서명이 유효합니다.",
+  "noteTrackers": "{count, plural, other {메시지를 열면 보낸 사람에게 알리는 추적기 #개를 차단했습니다.}}",
   "noteWhoItSays": "자칭 보낸 사람",
   "notifyNewMessages": "{count, plural, other {새 메시지 #개}}",
   "notifySendersAndOthers": "{senders} 외",

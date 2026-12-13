@@ -338,6 +338,7 @@
   "notePGPSigned": "Firmado con PGP. Courrier aún no puede comprobar firmas PGP.",
   "noteSMIMEBad": "No confíes en la firma S/MIME de este mensaje: {problem}.",
   "noteSMIMEGood": "Firmado por {signer} (S/MIME). La firma es válida.",
+  "noteTrackers": "{count, plural, one {Se bloqueó # rastreador que avisa al remitente cuando abres este mensaje.} many {Se bloquearon # rastreadores que avisan al remitente cuando abres este mensaje.} other {Se bloquearon # rastreadores que avisan al remitente cuando abres este mensaje.}}",
   "noteWhoItSays": "quien dice ser",
   "notifyNewMessages": "{count, plural, one {# mensaje nuevo} many {# mensajes nuevos} other {# mensajes nuevos}}",
   "notifySendersAndOthers": "{senders} y otros",

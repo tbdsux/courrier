@@ -60,7 +60,7 @@ func parse(raw []byte, nested bool) (Header, Body, error) {
 		if signed != nil && !nested {
 			// shortcut: attachments signed inside stay in smime.p7m, as their parts can't be saved by number; unwrap them if users ask.
 			if _, in, err := parse(signed, true); err == nil {
-				b.Text, b.HTML, b.Invite, b.Mislinks = in.Text, in.HTML, in.Invite, in.Mislinks
+				b.Text, b.HTML, b.Invite, b.Mislinks, b.Trackers = in.Text, in.HTML, in.Invite, in.Mislinks, in.Trackers
 			}
 		}
 	}
@@ -195,6 +195,7 @@ func (ps *parts) body() Body {
 	}
 
 	ps.b.Mislinks = mislinks(ps.b.HTML)
+	ps.b.Trackers = trackers(ps.b.HTML)
 	ps.b.Security = inlinePGP(ps.b.Text)
 
 	return ps.b
