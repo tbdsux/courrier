@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -435,6 +436,7 @@ type undoMove struct {
 	u        store.Undo
 	accounts []int64
 	ms       []store.Message
+	also     func() error // undoes what came with the move, like a block's rule
 }
 
 // move moves ms into folder, or their account's folder of special use,
@@ -523,7 +525,12 @@ func (a *app) undoToast(c *ui.Context) {
 	}
 
 	c.ToastAction(um.msg, locales.CommonUndo(), func() {
-		if err := a.st.Restore(um.u); err != nil {
+		err := a.st.Restore(um.u)
+		if um.also != nil {
+			err = errors.Join(err, um.also())
+		}
+
+		if err != nil {
 			a.toast = locales.ToastUndoFailed(err.Error())
 		}
 

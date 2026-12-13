@@ -154,3 +154,37 @@ func TestUnblockEveryRule(t *testing.T) {
 		t.Errorf("left %+v", rs)
 	}
 }
+
+func TestUndoBlock(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	off := store.Rule{AccountID: acc, Name: "Block cy@example.com", Query: "from:<cy@example.com>", Actions: []store.RuleAction{{Op: "junk"}}}
+	if err := st.SaveRule(&off); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadRules()
+	tt.Frame()
+
+	// Undo deletes the rule a block made, and turns off again one it
+	// turned on, as well as moving the mail back.
+	for _, c := range []struct{ row, addr string }{{"Launch plan", "bob@example.com"}, {"Newest", "cy@example.com"}} {
+		click(t, tt, 0, c.row)
+		click(t, tt, 0, "Block "+c.addr)
+		click(t, tt, 0, "Block")
+		tt.Frame()
+
+		if err := tt.Click("Undo"); err != nil {
+			t.Fatal(err)
+		}
+
+		tt.Frame()
+	}
+
+	if rs, _ := st.Rules(); len(rs) != 1 || rs[0].ID != off.ID || rs[0].Enabled {
+		t.Errorf("rules %+v", rs)
+	}
+
+	if got := subjectsShown(a); got != "Newest,Launch plan,Oldest" {
+		t.Errorf("after undo: %s", got)
+	}
+}

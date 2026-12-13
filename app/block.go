@@ -57,6 +57,7 @@ func (a *app) toggleBlock(m store.Message) {
 // block sends the mail of m's sender to Junk from now on, with a rule, and
 // moves m and the sender's mail in its account's Inbox there now.
 func (a *app) block(m store.Message) {
+	was := store.Blockers(a.rules, m.AccountID, m.FromAddr) // for Undo
 	r, err := a.st.Block(m.AccountID, m.FromAddr, locales.ActionBlock(m.FromAddr))
 	if err != nil {
 		a.toast = locales.CommonSaveFailed(err.Error())
@@ -93,6 +94,22 @@ func (a *app) block(m store.Message) {
 	}
 
 	a.move(ms, 0, "junk", locales.ToastBlocked(m.FromAddr)) // as junk does
+
+	if a.undo == nil {
+		return
+	}
+
+	// Its Undo unblocks too: it deletes the rule, or turns it off again.
+	// shortcut: one turned off again stays first of the rules, restore the order if that matters.
+	a.undo.also = func() error {
+		defer a.reloadRules()
+
+		if len(was) == 0 {
+			return a.st.DeleteRule(r.ID)
+		}
+
+		return a.st.SaveRule(&was[0])
+	}
 }
 
 // unblock deletes rs, every rule that blocks addr.
