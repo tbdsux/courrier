@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"html"
 	"net"
+	netmail "net/mail"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"courrier/app/locales"
 	courrier "courrier/mail"
@@ -22,6 +25,7 @@ import (
 type note struct {
 	warn  bool
 	trust bool // what the sender checks found: never drawn among a message's HTML
+	rsvp  bool // the invite's, which may take my answer
 	text  string
 }
 
@@ -43,7 +47,7 @@ func notes(m store.Message, b courrier.Body) []note {
 	}
 
 	if inv := b.Invite; inv != nil {
-		out = append(out, note{warn: inv.Method == "CANCEL", text: inviteText(*inv)})
+		out = append(out, note{warn: inv.Method == "CANCEL", rsvp: true, text: inviteText(*inv)})
 	}
 
 	if b.NoReply {
@@ -163,8 +167,8 @@ func (a *app) trustNotes(c *ui.Context, r *reader) {
 }
 
 // pageNotes writes m's notes for the conversation's page, but for the
-// sender checks, which trustNotes draws.
-func pageNotes(sb *strings.Builder, m store.Message, b courrier.Body) {
+// sender checks, which trustNotes draws, and the answers to its invite.
+func (r *reader) pageNotes(sb *strings.Builder, m store.Message, b courrier.Body) {
 	for _, n := range notes(m, b) {
 		if n.trust {
 			continue
@@ -175,12 +179,30 @@ func pageNotes(sb *strings.Builder, m store.Message, b courrier.Body) {
 			class += " warn"
 		}
 
-		fmt.Fprintf(sb, `<div class="%s"><span>%s</span></div>`, class, html.EscapeString(n.text))
+		fmt.Fprintf(sb, `<div class="%s"><span>%s</span>`, class, html.EscapeString(n.text))
+
+		if at := r.attendee(m, b.Invite); n.rsvp && at != "" {
+			sent := r.answers[rsvpPref(*b.Invite, at)]
+			if sent != "" {
+				fmt.Fprintf(sb, `<span class="rsvp">%s</span>`, html.EscapeString(locales.InviteAnswered(sent)))
+			}
+
+			for _, p := range rsvps {
+				on := ""
+				if p == sent {
+					on = ` class="on"`
+				}
+
+				fmt.Fprintf(sb, `<a%s href="courrier://rsvp/%d?answer=%s">%s</a>`, on, m.ID, p, html.EscapeString(rsvpLabel(p)))
+			}
+		}
+
+		sb.WriteString("</div>")
 	}
 }
 
 // cardNotes draws m's notes on its native card.
-func (a *app) cardNotes(c *ui.Context, m store.Message, b courrier.Body) {
+func (a *app) cardNotes(c *ui.Context, r *reader, m store.Message, b courrier.Body) {
 	t := c.Theme()
 	for i, n := range notes(m, b) {
 		color := t.Accent
@@ -189,9 +211,126 @@ func (a *app) cardNotes(c *ui.Context, m store.Message, b courrier.Body) {
 		}
 
 		ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Center).Padding(6, 12).Radius(8).Background(color.Alpha(0.12)).Children(func() {
-			ui.Text(c, n.text).Wrap().Grow(1)
+			ui.Text(c, n.text).Wrap().Grow(1).Shrink(1)
+
+			if at := r.attendee(m, b.Invite); n.rsvp && at != "" {
+				a.rsvpButtons(c, r, m, r.answers[rsvpPref(*b.Invite, at)])
+			}
 		})
 	}
+}
+
+// rsvps are the answers to an invite, as iTIP writes them.
+var rsvps = []string{"ACCEPTED", "TENTATIVE", "DECLINED"}
+
+func rsvpLabel(partstat string) string {
+	switch partstat {
+	case "ACCEPTED":
+		return locales.InviteAccept()
+	case "TENTATIVE":
+		return locales.InviteMaybe()
+	}
+
+	return locales.InviteDecline()
+}
+
+// rsvpPref is the preference keeping my answer to inv, as attendee: to
+// this version (SEQUENCE) of the event, or of the occurrence it is.
+func rsvpPref(inv courrier.Invite, attendee string) string {
+	return "rsvp:" + inv.UID + " " + strconv.Itoa(inv.Sequence) + " " + inv.RecurrenceID + " " + strings.ToLower(attendee)
+}
+
+// attendee is the address of mine that m's invite, inv, invites: of m's
+// account first, which answers it.
+func (r *reader) attendee(m store.Message, inv *courrier.Invite) string {
+	if inv == nil {
+		return ""
+	}
+
+	return cmp.Or(inv.Attendee(r.mineIn[m.AccountID]), inv.Attendee(r.mine))
+}
+
+// myAddrsIn are my addresses, by account.
+func (a *app) myAddrsIn() map[int64][]string {
+	out := map[int64][]string{}
+	for _, acc := range a.accounts {
+		for _, id := range a.identsOf(acc) {
+			out[acc.ID] = append(out[acc.ID], id.Email)
+		}
+	}
+
+	return out
+}
+
+// rsvpButtons answers m's invite, the answer sent shown chosen.
+func (a *app) rsvpButtons(c *ui.Context, r *reader, m store.Message, sent string) {
+	if sent != "" {
+		ui.Text(c, locales.InviteAnswered(sent)).FontSize(12).TextColor(c.Theme().TextMuted).SingleLine()
+	}
+
+	for _, p := range rsvps {
+		var btn ui.Element
+		if p == sent {
+			restore := softAccent(c)
+			btn = ui.PrimaryButton(c.Key(p), rsvpLabel(p))
+			restore()
+		} else {
+			btn = ui.Button(c.Key(p), rsvpLabel(p))
+		}
+
+		if btn.Clicked() {
+			a.answerInvite(r, m, p)
+		}
+	}
+}
+
+// answerInvite sends my answer to m's invite, partstat ACCEPTED, TENTATIVE
+// or DECLINED, from the address it invites, through the outbox as any
+// mail, and keeps it to show. The answer shown may be sent again, as when
+// it was taken back out of the outbox.
+func (a *app) answerInvite(r *reader, m store.Message, partstat string) {
+	inv := r.bodies[m.ID].Invite
+	me := r.attendee(m, inv)
+	if me == "" {
+		return
+	}
+
+	var from store.Identity // of m's account, else another's
+	for _, acc := range a.accounts {
+		for _, id := range a.identsOf(acc) {
+			if strings.EqualFold(id.Email, me) && (from.Email == "" || id.AccountID == m.AccountID) {
+				from = id
+			}
+		}
+	}
+
+	if from.Email == "" {
+		return
+	}
+
+	now := time.Now()
+	d := courrier.InviteReply(*inv, &netmail.Address{Name: from.Name, Address: from.Email}, me, partstat, now)
+	raw, rcpts, err := courrier.Build(d, now)
+	if err == nil {
+		_, err = a.st.Enqueue(from.AccountID, 0, courrier.Outgoing{Raw: raw, Rcpts: rcpts, SendAfter: now}, d.To)
+	}
+
+	if err == nil {
+		err = a.st.SetPref(rsvpPref(*inv, me), partstat)
+	}
+
+	if err != nil {
+		a.toast = locales.InviteAnswerFailed(err.Error())
+		return
+	}
+
+	r.answers[rsvpPref(*inv, me)] = partstat
+
+	if s := a.syncer(from.AccountID); s != nil {
+		s.SendNow()
+	}
+
+	a.reloadMail()
 }
 
 // linkAsk is a link whose text showed another site, waiting for the

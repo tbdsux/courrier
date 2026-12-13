@@ -67,6 +67,9 @@ or table layout. Compose saves the draft to the database as you type (it survive
 and syncs it to the server's Drafts folder. Send moves it to the outbox;
 the syncer sends it over SMTP when online, or at its `send_after` time for
 send later, then stores a copy in Sent unless the server does that itself.
+An answer to an invite (Accept, Maybe, Decline) is an iTIP reply (RFC 5546)
+to its organizer, queued in the outbox the same way; the answer sent is kept
+in `prefs`, by the event's UID and SEQUENCE, to show.
 
 ## Rules and snooze
 
