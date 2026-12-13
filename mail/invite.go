@@ -74,7 +74,7 @@ func parseInvite(data []byte) *Invite {
 			inv.Location = icsText(value)
 		case "ORGANIZER":
 			inv.OrganizerAddr = mailto(value)
-			inv.Organizer = strings.Trim(params["CN"], `"`)
+			inv.Organizer = cmp.Or(strings.Trim(params["CN"], `"`), inv.OrganizerAddr)
 			if inv.Organizer == "" {
 				inv.Organizer = strings.TrimPrefix(strings.TrimPrefix(value, "mailto:"), "MAILTO:")
 			}
@@ -158,13 +158,20 @@ func icsTime(v string, params map[string]string) (time.Time, bool) {
 	return t, false
 }
 
-// mailto is the address of a mailto: URI, "" for another kind.
+// mailto is the one address of a mailto: URI, "" for another kind or
+// another count: a reply goes to it.
 func mailto(v string) string {
-	if len(v) > 7 && strings.EqualFold(v[:7], "mailto:") {
-		return v[7:]
+	if len(v) < 7 || !strings.EqualFold(v[:7], "mailto:") {
+		return ""
 	}
 
-	return ""
+	v, _, _ = strings.Cut(v[7:], "?")
+	ad, err := netmail.ParseAddress(v)
+	if err != nil {
+		return ""
+	}
+
+	return ad.Address
 }
 
 // replyTime writes a DTSTART, DTEND or RECURRENCE-ID line for a reply,

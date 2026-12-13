@@ -167,3 +167,14 @@ func TestInviteReplyControls(t *testing.T) {
 		t.Errorf("calendar:\n%q", d.Calendar)
 	}
 }
+
+func TestMailto(t *testing.T) {
+	for v, want := range map[string]string{
+		"mailto:a@x.com": "a@x.com", "MAILTO:A@X.com": "A@X.com", "mailto:a@x.com?subject=hi": "a@x.com",
+		"mailto:a@x.com, b@y.com, c@z.com": "", "mailto:": "", "https://x.com": "", "mailto:no address": "",
+	} {
+		if got := mailto(v); got != want {
+			t.Errorf("mailto(%q) = %q, want %q", v, got, want)
+		}
+	}
+}
