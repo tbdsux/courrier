@@ -116,6 +116,12 @@ func TestTrackers(t *testing.T) {
 		{"visibility hidden", `<img src="https://cdn.example.com/a.png" style="border:0;visibility: hidden">`, 0},
 		{"no height", `<img src="https://cdn.example.com/a.png" style="max-height:0;overflow:hidden">`, 0},
 		{"hidden attribute", `<img hidden src="https://cdn.example.com/a.png">`, 0},
+
+		// A line or a spacer is a pixel one way only.
+		{"divider", `<img src="https://cdn.example.com/line.gif" width="600" height="1">`, 0},
+		{"spacer", `<img src="https://cdn.example.com/s.gif" width="1" height="20">`, 0},
+		{"style over attribute", `<img src="https://cdn.example.com/line.gif" width="1" style="width:600px">`, 0},
+		{"style height", `<img src="https://cdn.example.com/s.gif" style="width:1px" height="40">`, 0},
 	} {
 		if got := trackers(tc.html); got != tc.want {
 			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)

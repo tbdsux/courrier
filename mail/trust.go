@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"cmp"
 	"net/url"
 	"regexp"
 	"slices"
@@ -274,23 +275,18 @@ var trackerURLs = []struct{ host, path string }{
 }
 
 // IsTracker tells whether an element, by its tag and attributes, is a
-// remote image that tells the sender a message was opened: one 0 or 1
-// pixel wide or high, or from a known tracker. Hidden doesn't count: a
-// style sheet may show it, for dark mode or on a phone.
+// remote image that tells the sender a message was opened: one a pixel at
+// most, or from a known tracker. Hidden doesn't count: a style sheet may
+// show it, for dark mode or on a phone.
 func IsTracker(tag string, attrs []html.Attribute) bool {
 	if tag != "img" {
 		return false
 	}
 
-	src, unseen := "", false
+	src := ""
 	for _, at := range attrs {
-		switch strings.ToLower(at.Key) {
-		case "src":
+		if at.Key == "src" {
 			src = at.Val
-		case "width", "height":
-			unseen = unseen || tinySize(at.Val)
-		case "style":
-			unseen = unseen || tinyStyle(at.Val)
 		}
 	}
 
@@ -299,7 +295,7 @@ func IsTracker(tag string, attrs []html.Attribute) bool {
 		return false
 	}
 
-	if unseen {
+	if tinyBox(attrs) {
 		return true
 	}
 
@@ -316,26 +312,37 @@ func IsTracker(tag string, attrs []html.Attribute) bool {
 	})
 }
 
-// tinySize tells a CSS or HTML length of at most one pixel: "0", "1px".
-func tinySize(v string) bool {
-	v = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(v)), "px"))
-	n, err := strconv.ParseFloat(v, 64)
+// tinyBox tells whether attributes size an element a pixel at most each
+// way, or one way with the other left to the image: a 600×1 line or a
+// 1×20 spacer isn't one. Its inline style wins over width and height.
+func tinyBox(attrs []html.Attribute) bool {
+	attr, style := map[string]string{}, map[string]string{}
+	for _, at := range attrs {
+		switch at.Key {
+		case "width", "height":
+			attr[at.Key] = strings.TrimSpace(at.Val)
 
-	return err == nil && n <= 1
-}
-
-// tinyStyle tells an inline style that makes an element a pixel at most.
-func tinyStyle(style string) bool {
-	for _, d := range strings.Split(style, ";") {
-		prop, val, _ := strings.Cut(d, ":")
-		prop = strings.ToLower(strings.TrimSpace(prop))
-		val = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(val), "!important"))
-		if (prop == "width" || prop == "height") && tinySize(val) {
-			return true
+		case "style":
+			for _, d := range strings.Split(at.Val, ";") {
+				prop, val, _ := strings.Cut(d, ":")
+				if prop = strings.ToLower(strings.TrimSpace(prop)); prop == "width" || prop == "height" {
+					style[prop] = strings.TrimSpace(val)
+				}
+			}
 		}
 	}
 
-	return false
+	w, h := cmp.Or(style["width"], attr["width"]), cmp.Or(style["height"], attr["height"])
+
+	return (tinySize(w) || tinySize(h)) && (w == "" || tinySize(w)) && (h == "" || tinySize(h))
+}
+
+// tinySize tells a CSS or HTML length of at most one pixel: "0", "1px".
+func tinySize(v string) bool {
+	v = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(v), "!important"))
+	n, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(v, "px")), 64)
+
+	return err == nil && n <= 1
 }
 
 // trackers counts the images of HTML that tell the sender it was opened.
