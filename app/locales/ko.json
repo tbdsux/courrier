@@ -618,6 +618,7 @@
   "toastMovedToJunk": "스팸함으로 이동했습니다",
   "toastMovedToTrash": "휴지통으로 이동했습니다",
   "toastMuteFailed": "음소거할 수 없음: {error}",
+  "toastMuteNoMessageID": "이 대화는 음소거할 수 없습니다: 메일에 Message-ID가 없습니다.",
   "toastMuted": "음소거했습니다",
   "toastNoReplies": "답장할 수 없음: 보낸 사람이 답장을 받지 않습니다.",
   "toastNoReplyAddress": "답장할 수 없음: 메시지에 답장할 주소가 없습니다.",

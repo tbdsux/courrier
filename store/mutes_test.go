@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -192,5 +193,22 @@ func TestMuteComeBack(t *testing.T) {
 
 	if _, n, err := s.SortMuted([]Message{in[4], in[5]}); err != nil || n != 0 {
 		t.Errorf("muted %d back in the Inbox: %v", n, err)
+	}
+}
+
+// Mail without a Message-ID can't be muted: no reply could name it.
+func TestMuteNoMessageID(t *testing.T) {
+	s, _ := open(t)
+	acc := account(t, s)
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}}))
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(1, "", "Plan"), msg(2, "a@x", "Other")}))
+
+	in := byUID(t, s, "INBOX")
+	if err := s.Mute([]int64{in[1].Thread, in[2].Thread}); !errors.Is(err, ErrNoMessageID) {
+		t.Fatalf("muted: %v", err)
+	}
+
+	if muted, err := s.Muted([]int64{in[2].ID}); err != nil || len(muted) > 0 {
+		t.Errorf("muted the other: %v %v", muted, err)
 	}
 }

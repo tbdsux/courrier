@@ -462,6 +462,15 @@ func TestMuteConversation(t *testing.T) {
 
 	a.reloadMail()
 	tt.Frame()
+
+	// Without a Message-ID, no reply could name it: it isn't muted.
+	click(t, tt, 0, "Newest")
+	key(tt, 0, ui.KeyM)
+
+	if got := subjectsShown(a); got != "Trip,Newest,Launch plan,Oldest" || !tt.HasText("This conversation can't be muted: its mail has no Message-ID.") {
+		t.Fatalf("muted without a Message-ID: %s %v", got, tt.Texts())
+	}
+
 	click(t, tt, 0, "Trip")
 	key(tt, 0, ui.KeyM)
 

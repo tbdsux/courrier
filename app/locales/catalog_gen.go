@@ -5714,6 +5714,16 @@ func (msgs Messages) ToastMuteFailed(error string) string {
 	return Catalog.Format(msgs.locale, "toastMuteFailed", map[string]any{"error": error})
 }
 
+// ToastMuteNoMessageID says "This conversation can't be muted: its mail has no Message-ID."
+// in the language the app shows.
+func ToastMuteNoMessageID() string { return In(i18n.Locale()).ToastMuteNoMessageID() }
+
+// ToastMuteNoMessageID says "This conversation can't be muted: its mail has no Message-ID."
+// in the language of msgs.
+func (msgs Messages) ToastMuteNoMessageID() string {
+	return Catalog.Format(msgs.locale, "toastMuteNoMessageID", nil)
+}
+
 // ToastMuted says "Muted"
 // in the language the app shows.
 func ToastMuted() string { return In(i18n.Locale()).ToastMuted() }

@@ -563,6 +563,7 @@
   "toastMovedToJunk": "已移到垃圾邮件",
   "toastMovedToTrash": "已移到废纸篓",
   "toastMuteFailed": "无法静音：{error}",
+  "toastMuteNoMessageID": "无法将此会话静音：其邮件没有 Message-ID。",
   "toastMuted": "已静音",
   "toastNoReplies": "无法回复：发件人不接受回复。",
   "toastNoReplyAddress": "无法回复：该邮件没有可回复的地址。",

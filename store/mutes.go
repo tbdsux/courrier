@@ -1,5 +1,7 @@
 package store
 
+import "errors"
+
 // A muted conversation is kept as the Message-IDs thread_refs had for it
 // when it was muted: a reply naming any of them joins that conversation,
 // and so is muted too, whatever it merges into since. Message-IDs are the
@@ -17,10 +19,32 @@ CREATE TABLE IF NOT EXISTS muted (
 // JSON list ?1 (Message.Thread).
 const conversationRefs = `SELECT ref FROM thread_refs WHERE ref LIKE '<%' AND thread_id IN (SELECT value FROM json_each(?1))`
 
+// ErrNoMessageID is Mute's for a conversation without a Message-ID: no
+// reply could name it.
+var ErrNoMessageID = errors.New("no Message-ID to mute by")
+
 // Mute mutes conversations, by Message.Thread: by that, unlike a message,
-// they outlive a move.
+// they outlive a move. It mutes none when one has no Message-ID.
 func (s *Store) Mute(threads []int64) error {
-	_, err := s.db.Execute(ctx, "INSERT OR IGNORE INTO muted (ref) "+conversationRefs, jsonList(threads))
+	rows, err := s.db.Query(ctx, "SELECT thread_id, ref FROM thread_refs WHERE ref LIKE '<%' AND thread_id IN (SELECT value FROM json_each(?1))", jsonList(threads))
+	if err != nil {
+		return err
+	}
+
+	has := map[int64]bool{}
+	var refs []string
+	for _, r := range rows.Values {
+		has[r[0].(int64)] = true
+		refs = append(refs, r[1].(string))
+	}
+
+	for _, t := range threads {
+		if !has[t] {
+			return ErrNoMessageID
+		}
+	}
+
+	_, err = s.db.Execute(ctx, "INSERT OR IGNORE INTO muted (ref) SELECT value FROM json_each(?1)", jsonList(refs))
 	return err
 }
 

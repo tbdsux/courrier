@@ -618,6 +618,7 @@
   "toastMovedToJunk": "Placé dans les indésirables",
   "toastMovedToTrash": "Placé dans la corbeille",
   "toastMuteFailed": "Impossible d’ignorer : {error}",
+  "toastMuteNoMessageID": "Impossible d’ignorer cette conversation : ses messages n’ont pas de Message-ID.",
   "toastMuted": "Ignoré",
   "toastNoReplies": "Réponse impossible : l’expéditeur n’accepte pas de réponses.",
   "toastNoReplyAddress": "Réponse impossible : le message n’a pas d’adresse à laquelle répondre.",

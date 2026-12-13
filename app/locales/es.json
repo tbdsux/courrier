@@ -618,6 +618,7 @@
   "toastMovedToJunk": "Movido a Correo no deseado",
   "toastMovedToTrash": "Movido a la papelera",
   "toastMuteFailed": "No se pudo silenciar: {error}",
+  "toastMuteNoMessageID": "No se puede silenciar esta conversación: sus mensajes no tienen Message-ID.",
   "toastMuted": "Silenciado",
   "toastNoReplies": "No se puede responder: el remitente no acepta respuestas.",
   "toastNoReplyAddress": "No se puede responder: el mensaje no tiene dirección de respuesta.",

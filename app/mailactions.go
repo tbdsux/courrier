@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -572,7 +573,11 @@ func threadsOf(ms []store.Message) []int64 {
 // mute mutes the conversations of ms, so their new replies skip the
 // Inbox, and archives those of ms in the Inbox. Undo unmutes them too.
 func (a *app) mute(ms []store.Message) {
-	if err := a.st.Mute(threadsOf(ms)); err != nil {
+	switch err := a.st.Mute(threadsOf(ms)); {
+	case errors.Is(err, store.ErrNoMessageID):
+		a.toast = locales.ToastMuteNoMessageID()
+		return
+	case err != nil:
 		a.toast = locales.ToastMuteFailed(err.Error())
 		return
 	}

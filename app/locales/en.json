@@ -563,6 +563,7 @@
   "toastMovedToJunk": "Moved to Junk",
   "toastMovedToTrash": "Moved to Trash",
   "toastMuteFailed": "Couldn't mute: {error}",
+  "toastMuteNoMessageID": "This conversation can't be muted: its mail has no Message-ID.",
   "toastMuted": "Muted",
   "toastNoReplies": "Can't reply: the sender doesn't take replies.",
   "toastNoReplyAddress": "Can't reply: the message has no address to reply to.",
