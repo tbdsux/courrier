@@ -41,23 +41,33 @@ func (s *Store) Muted(ids []int64) (map[int64]bool, error) {
 	return out, nil
 }
 
-// SortMuted reads and archives the mail of ms, new from a sync, that is in
-// the Inbox in a muted conversation, and returns the rest and how many it
-// moved. Only new mail: the rules, run on a folder, leave muted mail.
+// SortMuted reads and archives the replies of muted conversations among
+// ms, mail new from a sync, in the Inbox, and returns the rest and how
+// many it moved. A reply names a muted message: mail that joins the
+// conversation by its subject alone isn't one. Only new mail: the rules,
+// run on a folder, leave muted mail.
 func (s *Store) SortMuted(ms []Message) (rest []Message, n int, err error) {
 	var ids []int64
 	for _, m := range ms {
-		ids = append(ids, m.ID)
+		if m.Special == "inbox" {
+			ids = append(ids, m.ID)
+		}
 	}
 
-	muted, err := s.Muted(ids)
+	rows, err := s.db.Query(ctx, `SELECT m.id FROM messages m WHERE m.id IN (SELECT value FROM json_each(?1))
+AND EXISTS (SELECT 1 FROM muted WHERE ref IN (SELECT '<' || value || '>' FROM json_each(m.refs)))`, jsonList(ids))
 	if err != nil {
 		return nil, 0, err
 	}
 
+	replies := map[int64]bool{}
+	for _, r := range rows.Values {
+		replies[r[0].(int64)] = true
+	}
+
 	var out []int64
 	for _, m := range ms {
-		if muted[m.ID] && m.Special == "inbox" {
+		if replies[m.ID] {
 			out = append(out, m.ID)
 		} else {
 			rest = append(rest, m)

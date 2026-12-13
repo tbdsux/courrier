@@ -135,3 +135,28 @@ func TestMuteAcrossAccounts(t *testing.T) {
 		t.Errorf("still muted: %v %v", muted, err)
 	}
 }
+
+// Mail of the subject of a muted conversation that names none of it, so
+// joins it by its topic, isn't a reply: it stays.
+func TestMuteNotByTopic(t *testing.T) {
+	s, _ := open(t)
+	acc := account(t, s)
+	must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}}))
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{msg(1, "a@x", "Lunch?")}))
+
+	first, _, err := s.MessageByUID(acc, "INBOX", 1)
+	must(t, err)
+	must(t, s.Mute([]int64{first.Thread}))
+	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{unread(2, "b@x", "Lunch?")}))
+
+	other, _, err := s.MessageByUID(acc, "INBOX", 2)
+	must(t, err)
+
+	if other.Thread != first.Thread {
+		t.Fatal("not in the conversation")
+	}
+
+	if _, n, err := s.SortMuted([]Message{other}); err != nil || n != 0 {
+		t.Errorf("muted %d: %v", n, err)
+	}
+}
