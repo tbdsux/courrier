@@ -269,10 +269,10 @@ func (a *app) answerInvite(r *reader, m store.Message, partstat string) {
 	}
 
 	me := inv.Attendee(r.mine)
-	var from store.Identity
+	var from store.Identity // of m's account, else another's
 	for _, acc := range a.accounts {
 		for _, id := range a.identsOf(acc) {
-			if from.Email == "" && me != "" && strings.EqualFold(id.Email, me) {
+			if me != "" && strings.EqualFold(id.Email, me) && (from.Email == "" || id.AccountID == m.AccountID) {
 				from = id
 			}
 		}

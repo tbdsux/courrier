@@ -458,3 +458,32 @@ func TestAnswerInvite(t *testing.T) {
 		}
 	}
 }
+
+// An invite is answered from the account it came to, though another has
+// the address it invites as an alias.
+func TestAnswerInviteAccount(t *testing.T) {
+	a, _, st, accA := actionsApp(t)
+	accB := store.Account{DisplayName: "Jane", Email: "jane@work.example", InUsername: "jw", SMTPUsername: "jw"}
+	srv := store.Server{Name: "y", Protocol: "imap", InHost: "w", InPort: 993, InSecurity: "tls", SMTPHost: "w", SMTPPort: 465, SMTPSecurity: "tls", Hidden: true}
+	if err := st.SaveAccount(&accB, &srv, "pw", "pw"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The work address is a send-as alias of the first account too.
+	if err := st.SetIdentities(accA, []store.Identity{{AccountID: accA, Name: "Jane", Email: "jane@work.example"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reload()
+	inB := a.msgs[0]
+	inB.ID, inB.AccountID = inB.ID+100, accB.ID
+	work := courrier.Body{Meta: courrier.Meta{Invite: &courrier.Invite{Method: "REQUEST", Summary: "Planning", UID: "u2", OrganizerAddr: "ann@example.com",
+		Attendees: []string{"jane@work.example"}}}}
+	r := &reader{bodies: map[int64]courrier.Body{inB.ID: work}, mine: a.myAddrs(), answers: map[string]string{}}
+
+	a.answerInvite(r, inB, "ACCEPTED")
+
+	if out, _ := st.AllOutbox(); len(out) != 1 || out[0].AccountID != accB.ID {
+		t.Fatalf("outbox %+v", out)
+	}
+}
