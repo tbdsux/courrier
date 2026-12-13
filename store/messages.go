@@ -207,6 +207,7 @@ func (s *Store) AddHeaders(account int64, path string, hs []mail.Header) error {
 		stmts = append(stmts, headerStmt([]any{account, path}, "?", []any{int64(h.UID)}, h), seenStmt([]any{account, path}, h))
 		stmts = append(stmts, threadStmts(account, "(SELECT id FROM messages WHERE folder_id = (SELECT id FROM folders WHERE account_id = ?1 AND path = ?6) AND uid = ?7)",
 			[]any{path, int64(h.UID)}, h)...)
+		stmts = append(stmts, answerStmts(h)...)
 	}
 
 	_, err := s.db.Transaction(ctx, stmts)
@@ -330,6 +331,7 @@ func (s *Store) addStored(account int64, path string, h mail.Header, b mail.Body
 	stmts := append([]sqlite.Statement{ins}, threadStmts(account, newest, nil, h)...)
 	stmts = append(stmts, sqlite.Statement{SQL: "UPDATE messages SET body_text = ?, body_html = ?, meta = ?, raw = ? WHERE id = " + newest, Args: []any{b.Text, b.HTML, metaJSON(b.Meta), raw}})
 	stmts = append(stmts, attachStmts(newest, nil, b.Attachments)...)
+	stmts = append(stmts, answerStmts(h)...)
 	_, err := s.db.Transaction(ctx, append(stmts, more...))
 	return err
 }

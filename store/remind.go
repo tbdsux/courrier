@@ -5,18 +5,22 @@ import (
 	"time"
 
 	"courrier/mail"
+
+	"github.com/egoist/mygo/plugins/sqlite"
 )
 
 // A reminder brings back a message I sent at due_at, unless someone else
 // has answered it by then. Like a snooze it is found by its Message-ID, as
 // its UID changes as it moves; its subject says what it was once the
-// message has left the cache.
+// message has left the cache. answered is set as a reply arrives, so the
+// reply still counts after it is archived or deleted.
 const remindSchema = `;
 CREATE TABLE IF NOT EXISTS reminders (
   account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   message_id  TEXT NOT NULL,
   subject     TEXT NOT NULL DEFAULT '',
   due_at      INTEGER NOT NULL,
+  answered    INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (account_id, message_id)
 )`
 
@@ -28,9 +32,11 @@ type Reminder struct {
 	Due       time.Time
 }
 
-// Remind sets m's reminder to due, in place of any it has.
+// Remind sets m's reminder to due, in place of any it has; a reply it
+// has had still counts.
 func (s *Store) Remind(m Message, due time.Time) error {
-	_, err := s.db.Execute(ctx, "INSERT OR REPLACE INTO reminders (account_id, message_id, subject, due_at) VALUES (?, ?, ?, ?)", m.AccountID, m.MessageID, m.Subject, due.Unix())
+	_, err := s.db.Execute(ctx, `INSERT INTO reminders (account_id, message_id, subject, due_at) VALUES (?, ?, ?, ?)
+ON CONFLICT (account_id, message_id) DO UPDATE SET subject = excluded.subject, due_at = excluded.due_at`, m.AccountID, m.MessageID, m.Subject, due.Unix())
 	return err
 }
 
@@ -59,16 +65,23 @@ func (s *Store) Reminders() ([]Reminder, error) {
 // the message, that is all; else it is returned with nudge true, flagged
 // if the cache still has it, or with only what the reminder knows if not.
 func (s *Store) FollowUp(r Reminder) (m Message, nudge bool, err error) {
-	replied, err := s.replied(r.MessageID)
+	rows, err := s.db.Query(ctx, "SELECT answered FROM reminders WHERE account_id = ? AND message_id = ?", r.AccountID, r.MessageID)
 	if err != nil {
 		return m, false, err
+	}
+
+	replied := len(rows.Values) > 0 && rows.Values[0][0].(int64) != 0
+	if !replied {
+		if replied, err = s.replied(r.MessageID); err != nil {
+			return m, false, err
+		}
 	}
 
 	if replied {
 		return m, false, s.CancelReminder(r.AccountID, r.MessageID)
 	}
 
-	rows, err := s.db.Query(ctx, "SELECT "+messageCols+` FROM messages m JOIN folders f ON f.id = m.folder_id
+	rows, err = s.db.Query(ctx, "SELECT "+messageCols+` FROM messages m JOIN folders f ON f.id = m.folder_id
 WHERE f.account_id = ? AND m.message_id = ? ORDER BY f.special = 'sent' DESC, m.id`, r.AccountID, r.MessageID)
 	if err != nil {
 		return m, false, err
@@ -97,10 +110,11 @@ WHERE f.account_id = ? AND m.message_id = ? ORDER BY f.special = 'sent' DESC, m.
 // names it in its references and comes from an address that isn't one of
 // my accounts' or identities'. Mail that only shares its subject doesn't
 // count, nor does mail a machine sent: an out-of-office reply, a bounce.
-// shortcut: only the cache counts, so a reply in a folder never opened (filed
-// there by a server rule), deleted before it synced, cached before refs were
-// kept or put back by an undo is missed; ask the server (SEARCH HEADER
-// In-Reply-To) if that matters.
+// It finds the replies cached before the reminder was set; answerStmts
+// records those that arrive after.
+// shortcut: only mail courrier caches counts, so a reply in a folder never
+// opened (filed there by a server rule) or deleted before it synced is
+// missed; ask the server (SEARCH HEADER In-Reply-To) if that matters.
 func (s *Store) replied(id string) (bool, error) {
 	rows, err := s.db.Query(ctx, `SELECT m.from_addr FROM messages m
 WHERE m.thread_id IN (SELECT thread_id FROM thread_refs WHERE account_id IN (SELECT id FROM accounts) AND ref = '<' || ?1 || '>')
@@ -111,4 +125,15 @@ WHERE m.thread_id IN (SELECT thread_id FROM thread_refs WHERE account_id IN (SEL
 	}
 
 	return slices.ContainsFunc(rows.Values, func(r []any) bool { return !mail.IsNoReply(r[0].(string)) }), nil
+}
+
+// answerStmts marks answered the reminders of the messages h replies to,
+// as replied would count it: not from me, nor from a machine.
+func answerStmts(h mail.Header) []sqlite.Statement {
+	if len(h.Refs) == 0 || h.Auto || h.FromAddr == "" || mail.IsNoReply(h.FromAddr) {
+		return nil
+	}
+
+	return []sqlite.Statement{{SQL: `UPDATE reminders SET answered = 1 WHERE message_id IN (SELECT value FROM json_each(?))
+  AND lower(?) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)`, Args: []any{jsonList(h.Refs), h.FromAddr}}}
 }
