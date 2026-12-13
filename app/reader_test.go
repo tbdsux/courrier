@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -105,6 +106,15 @@ func TestSweepAttachments(t *testing.T) {
 
 	if _, err := os.Stat(recent); err != nil {
 		t.Errorf("swept a new attachment: %v", err)
+	}
+}
+
+// Open goes on only once the file is marked as downloaded, where the
+// system has such a mark.
+func TestQuarantineReportsFailure(t *testing.T) {
+	err := quarantine(filepath.Join(t.TempDir(), "missing", "a.pdf"))
+	if marks := runtime.GOOS == "darwin" || runtime.GOOS == "windows"; (err != nil) != marks {
+		t.Errorf("marking a file that isn't there: %v", err)
 	}
 }
 

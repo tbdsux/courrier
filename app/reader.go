@@ -410,7 +410,10 @@ func (a *app) openAttachment(m store.Message, at courrier.Attachment) {
 		}
 
 		if err == nil {
-			quarantine(path)
+			err = quarantine(path)
+		}
+
+		if err == nil {
 			err = open(path)
 		}
 
@@ -484,16 +487,23 @@ func sweepAttachments(dir string, now time.Time) {
 	}
 }
 
-// quarantine marks a file saved from mail as downloaded, so the system
-// checks it before it runs. It's best effort: a file system may not keep
-// the mark.
-func quarantine(path string) {
+// quarantine marks a file from mail as downloaded, so the system checks it
+// before it runs and Office opens it in Protected View. Linux has no such
+// mark.
+func quarantine(path string) error {
+	var err error
 	switch runtime.GOOS {
 	case "darwin":
-		exec.Command("/usr/bin/xattr", "-w", "com.apple.quarantine", fmt.Sprintf("0081;%x;Courrier;", time.Now().Unix()), path).Run()
+		err = exec.Command("/usr/bin/xattr", "-w", "com.apple.quarantine", fmt.Sprintf("0081;%x;Courrier;", time.Now().Unix()), path).Run()
 	case "windows":
-		os.WriteFile(path+":Zone.Identifier", []byte("[ZoneTransfer]\r\nZoneId=3\r\n"), 0o644)
+		err = os.WriteFile(path+":Zone.Identifier", []byte("[ZoneTransfer]\r\nZoneId=3\r\n"), 0o644)
 	}
+
+	if err != nil {
+		return fmt.Errorf("can't mark it as downloaded: %w", err)
+	}
+
+	return nil
 }
 
 // saveEML saves a message whole, as a .eml file.
@@ -540,7 +550,7 @@ func (a *app) saveMessage(m store.Message, title, name string, part func(raw []b
 			}
 
 			if err == nil {
-				quarantine(path)
+				quarantine(path) // a saved file stays without it: its file system may not keep marks
 			}
 
 			if err != nil {
