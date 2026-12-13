@@ -2212,6 +2212,16 @@ func (msgs Messages) GroupsSub() string {
 	return Catalog.Format(msgs.locale, "groupsSub", nil)
 }
 
+// InviteAccept says "Accept"
+// in the language the app shows.
+func InviteAccept() string { return In(i18n.Locale()).InviteAccept() }
+
+// InviteAccept says "Accept"
+// in the language of msgs.
+func (msgs Messages) InviteAccept() string {
+	return Catalog.Format(msgs.locale, "inviteAccept", nil)
+}
+
 // InviteAllDay says "{date} (all day)"
 // in the language the app shows.
 func InviteAllDay(date string) string { return In(i18n.Locale()).InviteAllDay(date) }
@@ -2222,6 +2232,26 @@ func (msgs Messages) InviteAllDay(date string) string {
 	return Catalog.Format(msgs.locale, "inviteAllDay", map[string]any{"date": date})
 }
 
+// InviteAnswerFailed says "Couldn't send your answer: {error}"
+// in the language the app shows.
+func InviteAnswerFailed(error string) string { return In(i18n.Locale()).InviteAnswerFailed(error) }
+
+// InviteAnswerFailed says "Couldn't send your answer: {error}"
+// in the language of msgs.
+func (msgs Messages) InviteAnswerFailed(error string) string {
+	return Catalog.Format(msgs.locale, "inviteAnswerFailed", map[string]any{"error": error})
+}
+
+// InviteAnswered says "{answer, select, ACCEPTED {You accepted} TENTATIVE {You said maybe} other {You declined}}"
+// in the language the app shows.
+func InviteAnswered(answer string) string { return In(i18n.Locale()).InviteAnswered(answer) }
+
+// InviteAnswered says "{answer, select, ACCEPTED {You accepted} TENTATIVE {You said maybe} other {You declined}}"
+// in the language of msgs.
+func (msgs Messages) InviteAnswered(answer string) string {
+	return Catalog.Format(msgs.locale, "inviteAnswered", map[string]any{"answer": answer})
+}
+
 // InviteCancel says "Cancelled"
 // in the language the app shows.
 func InviteCancel() string { return In(i18n.Locale()).InviteCancel() }
@@ -2230,6 +2260,16 @@ func InviteCancel() string { return In(i18n.Locale()).InviteCancel() }
 // in the language of msgs.
 func (msgs Messages) InviteCancel() string {
 	return Catalog.Format(msgs.locale, "inviteCancel", nil)
+}
+
+// InviteDecline says "Decline"
+// in the language the app shows.
+func InviteDecline() string { return In(i18n.Locale()).InviteDecline() }
+
+// InviteDecline says "Decline"
+// in the language of msgs.
+func (msgs Messages) InviteDecline() string {
+	return Catalog.Format(msgs.locale, "inviteDecline", nil)
 }
 
 // InviteEvent says "Event"
@@ -2250,6 +2290,16 @@ func InviteFrom(organizer string) string { return In(i18n.Locale()).InviteFrom(o
 // in the language of msgs.
 func (msgs Messages) InviteFrom(organizer string) string {
 	return Catalog.Format(msgs.locale, "inviteFrom", map[string]any{"organizer": organizer})
+}
+
+// InviteMaybe says "Maybe"
+// in the language the app shows.
+func InviteMaybe() string { return In(i18n.Locale()).InviteMaybe() }
+
+// InviteMaybe says "Maybe"
+// in the language of msgs.
+func (msgs Messages) InviteMaybe() string {
+	return Catalog.Format(msgs.locale, "inviteMaybe", nil)
 }
 
 // InviteNoTitle says "(no title)"

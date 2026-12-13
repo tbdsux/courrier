@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"courrier/app/locales"
 	courrier "courrier/mail"
 	"courrier/store"
 
@@ -63,7 +64,7 @@ func TestSenderChecksStayOffThePage(t *testing.T) {
 	}
 
 	var sb strings.Builder
-	pageNotes(&sb, m, b)
+	(&reader{}).pageNotes(&sb, m, b)
 
 	if s := sb.String(); strings.Contains(s, "sender checks") || strings.Contains(s, "S/MIME") || !strings.Contains(s, "take replies") {
 		t.Errorf("page notes %q", s)
@@ -401,5 +402,120 @@ func TestUnsubscribeSettingsDefaults(t *testing.T) {
 
 	if !a.set.UnsubscribeBanner || a.set.UnsubscribeGuess {
 		t.Errorf("settings %+v", a.set)
+	}
+}
+
+func TestAnswerInvite(t *testing.T) {
+	a, _, st, acc := actionsApp(t)
+	m := a.msgs[0]
+	inv := &courrier.Invite{Method: "REQUEST", Summary: "Launch review", UID: "u1", Organizer: "Ann", OrganizerAddr: "ann@example.com",
+		Attendees: []string{"ann@example.com", "Jane@Example.com"}, Times: []string{"DTSTART:20261103T140000Z"}}
+	b := courrier.Body{Meta: courrier.Meta{Invite: inv}}
+	r := &reader{thread: []store.Message{m}, bodies: map[int64]courrier.Body{m.ID: b}, mine: a.myAddrs(), answers: map[string]string{}, mineIn: a.myAddrsIn()}
+	tt := ui.NewTester(func(c *ui.Context) { a.cardNotes(c, r, m, b) }, 900, 200)
+	tt.Frame()
+
+	if err := tt.Click(locales.InviteMaybe()); err != nil {
+		t.Fatal(err)
+	}
+
+	tt.Frame()
+
+	out, _ := st.AllOutbox()
+	if len(out) != 1 || out[0].AccountID != acc || !slices.Equal(out[0].Rcpts, []string{"ann@example.com"}) {
+		t.Fatalf("outbox %+v", out)
+	}
+
+	_, sent, _ := courrier.Parse(out[0].Raw)
+	if len(sent.Attachments) != 1 || sent.Invite == nil || sent.Invite.Method != "REPLY" {
+		t.Fatalf("sent %+v", sent)
+	}
+
+	if cal, _ := courrier.Part(out[0].Raw, sent.Attachments[0].Part); !strings.Contains(string(cal), "ATTENDEE;PARTSTAT=TENTATIVE;CN=\"Jane\":mailto:Jane@Example.com\r\n") {
+		t.Errorf("calendar %s", cal)
+	}
+
+	if st.Pref(rsvpPref(*inv, "Jane@Example.com")) != "TENTATIVE" || !slices.Contains(tt.Texts(), locales.InviteAnswered("TENTATIVE")) {
+		t.Errorf("answer not kept: %q", st.Pref(rsvpPref(*inv, "Jane@Example.com")))
+	}
+
+	a.answerInvite(r, m, "DECLINED")
+	a.answerInvite(r, m, "DECLINED") // again, as when the first was taken out of the outbox
+
+	var sb strings.Builder
+	r.pageNotes(&sb, m, b)
+
+	if out, _ = st.AllOutbox(); len(out) != 3 || !strings.Contains(sb.String(), `<a class="on" href="courrier://rsvp/`) ||
+		!strings.Contains(sb.String(), locales.InviteAnswered("DECLINED")) {
+		t.Errorf("%d sent, page %q", len(out), sb.String())
+	}
+
+	for _, change := range []func(*courrier.Invite){
+		func(i *courrier.Invite) { i.Method = "CANCEL" },
+		func(i *courrier.Invite) { i.OrganizerAddr = "noreply@example.com" },
+		func(i *courrier.Invite) { i.Attendees = []string{"bob@example.com"} },
+	} {
+		i := *inv
+		change(&i)
+		sb.Reset()
+		r.pageNotes(&sb, m, courrier.Body{Meta: courrier.Meta{Invite: &i}})
+
+		if strings.Contains(sb.String(), "courrier://rsvp/") {
+			t.Errorf("answers offered for %+v", i)
+		}
+	}
+}
+
+// An invite is answered from the account it came to, as the address of
+// mine it invites there, though another account has it as an alias.
+func TestAnswerInviteAccount(t *testing.T) {
+	a, _, st, accA := actionsApp(t)
+	accB := store.Account{DisplayName: "Jane", Email: "jane@work.example", InUsername: "jw", SMTPUsername: "jw"}
+	srv := store.Server{Name: "y", Protocol: "imap", InHost: "w", InPort: 993, InSecurity: "tls", SMTPHost: "w", SMTPPort: 465, SMTPSecurity: "tls", Hidden: true}
+	if err := st.SaveAccount(&accB, &srv, "pw", "pw"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The work address is a send-as alias of the first account too.
+	if err := st.SetIdentities(accA, []store.Identity{{AccountID: accA, Name: "Jane", Email: "jane@work.example"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reload()
+	inA, inB := a.msgs[0], a.msgs[0]
+	inB.ID, inB.AccountID = inA.ID+100, accB.ID
+	work := courrier.Body{Meta: courrier.Meta{Invite: &courrier.Invite{Method: "REQUEST", Summary: "Planning", UID: "u2", OrganizerAddr: "ann@example.com",
+		Attendees: []string{"jane@work.example"}}}}
+	both := courrier.Body{Meta: courrier.Meta{Invite: &courrier.Invite{Method: "REQUEST", Summary: "All hands", UID: "u3", OrganizerAddr: "ann@example.com",
+		Attendees: []string{"jane@example.com", "jane@work.example"}}}}
+	r := &reader{bodies: map[int64]courrier.Body{inA.ID: both, inB.ID: work}, mine: a.myAddrs(), answers: map[string]string{}, mineIn: a.myAddrsIn()}
+
+	a.answerInvite(r, inB, "ACCEPTED")
+	r.bodies[inB.ID] = both
+	a.answerInvite(r, inB, "TENTATIVE")
+	a.answerInvite(r, inA, "DECLINED")
+
+	out, _ := st.AllOutbox()
+	if len(out) != 3 {
+		t.Fatalf("outbox %+v", out)
+	}
+
+	for i, want := range []struct {
+		acc  int64
+		addr string
+	}{{accB.ID, "jane@work.example"}, {accB.ID, "jane@work.example"}, {accA, "jane@example.com"}} {
+		d, _ := courrier.DraftFrom(out[i].Raw)
+		if out[i].AccountID != want.acc || !strings.Contains(d.From, want.addr) || !strings.Contains(d.Calendar, ":mailto:"+want.addr+"\r\n") {
+			t.Errorf("answer %d from account %d, %s:\n%s", i, out[i].AccountID, d.From, d.Calendar)
+		}
+	}
+
+	for i, m := range []store.Message{inA, inB} {
+		var sb strings.Builder
+		r.pageNotes(&sb, m, both)
+
+		if want := []string{"DECLINED", "TENTATIVE"}[i]; !strings.Contains(sb.String(), locales.InviteAnswered(want)) {
+			t.Errorf("account %d shows %s", m.AccountID, sb.String())
+		}
 	}
 }
