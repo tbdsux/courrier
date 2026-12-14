@@ -172,6 +172,7 @@
   "editorUnderlineTip": "下線 (⌘U)",
   "errAuth": "ユーザ名またはパスワードが違います",
   "errFetchMessage": "メッセージを取得できませんでした: {error}",
+  "errFileName": "このファイル名はシステムで使用できません",
   "errKeychain": "キーチェーンからパスワードを読み込めませんでした",
   "errNotConnected": "サーバに接続していません",
   "errProtocol": "サーバから予期しない応答がありました",

@@ -1772,6 +1772,16 @@ func (msgs Messages) ErrFetchMessage(error string) string {
 	return Catalog.Format(msgs.locale, "errFetchMessage", map[string]any{"error": error})
 }
 
+// ErrFileName says "the system doesn't allow this file name"
+// in the language the app shows.
+func ErrFileName() string { return In(i18n.Locale()).ErrFileName() }
+
+// ErrFileName says "the system doesn't allow this file name"
+// in the language of msgs.
+func (msgs Messages) ErrFileName() string {
+	return Catalog.Format(msgs.locale, "errFileName", nil)
+}
+
 // ErrKeychain says "couldn't read the password from the keychain"
 // in the language the app shows.
 func ErrKeychain() string { return In(i18n.Locale()).ErrKeychain() }

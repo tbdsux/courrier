@@ -172,6 +172,7 @@
   "editorUnderlineTip": "Underline (⌘U)",
   "errAuth": "wrong username or password",
   "errFetchMessage": "Couldn't fetch the message: {error}",
+  "errFileName": "the system doesn't allow this file name",
   "errKeychain": "couldn't read the password from the keychain",
   "errNotConnected": "not connected to the server",
   "errProtocol": "unexpected reply from the server",

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"courrier/app/locales"
 	courrier "courrier/mail"
 	"courrier/store"
 )
@@ -24,6 +25,16 @@ func TestAttachmentName(t *testing.T) {
 		"invoice\u202Efdp.exe":                  "invoicefdp.exe",
 		"a\x00b\x7f\u0085c\u200b.pdf":           "a_bc.pdf",
 		`re: what?.pdf`:                         "re_ what_.pdf",
+		"invoice\u2067fdp.exe\u2069":            "invoicefdp.exe",
+		"\ufeffa\u2060b.pdf":                    "ab.pdf",
+		"می\u200cخواهم.pdf":                     "می\u200cخواهم.pdf", // Persian keeps its ZWNJ
+		"👨\u200d👩\u200d👧.png":                   "👨\u200d👩\u200d👧.png",
+		"con.pdf":                               "_con.pdf",
+		"AUX .txt":                              "_AUX .txt",
+		"nul.tar.gz":                            "_nul.tar.gz",
+		"Lpt1":                                  "_Lpt1",
+		"com\u00b9.txt":                         "_com\u00b9.txt",
+		"console.pdf":                           "console.pdf",
 	} {
 		if got := attachmentName(in); got != want {
 			t.Errorf("attachmentName(%q) = %q, want %q", in, got, want)
@@ -150,6 +161,47 @@ func TestSweepAttachments(t *testing.T) {
 	// An app's edit changes the file, not its folder.
 	if _, err := os.Stat(edited); err != nil {
 		t.Errorf("swept an attachment edited just now: %v", err)
+	}
+}
+
+// An attachment opened while the sweep runs is there for the app that
+// opens it, as a day-old copy of it is swept.
+func TestSweepSparesAttachmentBeingOpened(t *testing.T) {
+	dir := t.TempDir()
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				sweepAttachments(dir, time.Now())
+			}
+		}
+	}()
+
+	defer func() { close(stop); <-done }()
+	then := time.Now().Add(-25 * time.Hour)
+	for range 200 {
+		path, err := writeAttachment(dir, "a.pdf", []byte("pdf"))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("swept as it opened: %v", err)
+		}
+
+		os.Chtimes(path, then, then)
+		os.Chtimes(filepath.Dir(path), then, then)
+	}
+}
+
+// A name the system refuses says so in the language shown.
+func TestWriteAttachmentUnsafeName(t *testing.T) {
+	if _, err := writeAttachment(t.TempDir(), "../a.pdf", []byte("pdf")); err == nil || err.Error() != locales.ErrFileName() {
+		t.Errorf("got %v", err)
 	}
 }
 

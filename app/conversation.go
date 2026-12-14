@@ -288,7 +288,7 @@ func (a *app) cardAttachments(c *ui.Context, m store.Message, b courrier.Body) {
 			ui.Text(c, at.Filename).SingleLine().Shrink(1)
 			ui.Text(c, at.MIMEType+" · "+humanSize(at.Size)).FontSize(11).TextColor(t.TextMuted).SingleLine().Grow(1)
 
-			if canOpen(attachmentName(at.Filename)) && ui.Button(c.Key("open"), locales.CommonOpen()).Label(locales.ConvOpenNamed(at.Filename)).Clicked() {
+			if a.openPath != nil && canOpen(attachmentName(at.Filename)) && ui.Button(c.Key("open"), locales.CommonOpen()).Label(locales.ConvOpenNamed(at.Filename)).Clicked() {
 				a.openAttachment(m, at)
 			}
 
@@ -798,12 +798,13 @@ func (r *reader) pageCard(sb *strings.Builder, i int) {
 			continue
 		}
 
-		// The chip opens a document, with Save beside it; anything else it only saves.
+		// The chip opens a document, with Save beside it; anything else, or
+		// anything when there's nowhere to open files from, it only saves.
 		link := func(act string) string {
 			return fmt.Sprintf("courrier://%s/%d?part=%s", act, m.ID, url.QueryEscape(at.Part))
 		}
 		chip := fmt.Sprintf("📎 %s · %s", esc(at.Filename), humanSize(at.Size))
-		if !canOpen(attachmentName(at.Filename)) {
+		if !r.openFiles || !canOpen(attachmentName(at.Filename)) {
 			atts = append(atts, fmt.Sprintf(`<a href="%s">%s</a>`, link("save"), chip))
 			continue
 		}

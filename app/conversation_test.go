@@ -3,9 +3,12 @@ package main
 import (
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"courrier/app/locales"
 	courrier "courrier/mail"
 	"courrier/store"
 
@@ -154,6 +157,86 @@ func TestPageFont(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}
+	}
+}
+
+// A document's chip opens it, with Save beside it; a program, or anything
+// when there's nowhere to open files from, gets only Save.
+func TestPageAttachmentLinks(t *testing.T) {
+	b := courrier.Body{Text: "hi", Attachments: []courrier.Attachment{{Filename: "report.pdf", Part: "2"}, {Filename: "setup.exe", Part: "3"}}}
+	r := &reader{thread: []store.Message{{ID: 7}}, bodies: map[int64]courrier.Body{7: b}, open: map[int64]bool{}, wasSeen: map[int64]bool{}, openFiles: true}
+	page := r.conversationPage("")
+	for link, want := range map[string]bool{
+		"courrier://open/7?part=2": true,
+		"courrier://save/7?part=2": true,
+		"courrier://open/7?part=3": false,
+		"courrier://save/7?part=3": true,
+	} {
+		if strings.Contains(page, link) != want {
+			t.Errorf("%s shown: %v", link, !want)
+		}
+	}
+
+	r.openFiles = false
+	if page := r.conversationPage(""); strings.Contains(page, "courrier://open/") || !strings.Contains(page, "courrier://save/7?part=2") {
+		t.Errorf("nowhere to open files from:\n%s", page)
+	}
+}
+
+// The card's attachments, like the page's.
+func TestCardAttachmentButtons(t *testing.T) {
+	a := &app{}
+	b := courrier.Body{Attachments: []courrier.Attachment{{Filename: "report.pdf", Part: "2"}, {Filename: "setup.exe", Part: "3"}}}
+	tt := ui.NewTester(func(c *ui.Context) { a.cardAttachments(c, store.Message{}, b) }, 800, 200)
+	for _, opens := range []bool{false, true} {
+		if opens {
+			a.openPath = func(string) error { return nil }
+		}
+
+		tt.Frame()
+
+		for name, want := range map[string]bool{"report.pdf": opens, "setup.exe": false} {
+			if _, ok := tt.Find(locales.ConvOpenNamed(name)); ok != want {
+				t.Errorf("open path %v: Open %s shown: %v", opens, name, ok)
+			}
+
+			if _, ok := tt.Find(locales.ConvSaveNamed(name)); !ok {
+				t.Errorf("open path %v: no Save %s", opens, name)
+			}
+		}
+	}
+}
+
+// The page's open/ and save/ links act on the part they name.
+func TestPageLinkAttachments(t *testing.T) {
+	a, m, at := openFixture(t)
+	opened, asked := make(chan string, 1), make(chan string, 1)
+	a.openPath = func(path string) error { opened <- path; return nil }
+	a.saveFile = func(_, name string) (string, error) { asked <- name; return "", nil }
+	a.cur = &reader{thread: []store.Message{m}, bodies: map[int64]courrier.Body{m.ID: {Attachments: []courrier.Attachment{at}}}}
+	link := func(act, part string) *url.URL {
+		u, _ := url.Parse(fmt.Sprintf("courrier://%s/%d?part=%s", act, m.ID, url.QueryEscape(part)))
+		return u
+	}
+
+	a.pageLink(link("open", at.Part))
+	if path := <-opened; filepath.Base(path) != "a.pdf" {
+		t.Errorf("opened %s", path)
+	}
+
+	a.pageLink(link("save", at.Part))
+	if name := <-asked; name != "a.pdf" {
+		t.Errorf("save dialog got %q", name)
+	}
+
+	a.pageLink(link("open", "9"))
+	a.pageLink(link("save", "9"))
+	select {
+	case path := <-opened:
+		t.Errorf("a part it hasn't opened %s", path)
+	case name := <-asked:
+		t.Errorf("a part it hasn't asked to save %s", name)
+	case <-time.After(100 * time.Millisecond):
 	}
 }
 

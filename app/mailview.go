@@ -43,6 +43,8 @@ type reader struct {
 	remote  bool     // remote images allowed
 	mine    []string // my addresses, which replies skip
 	muted   bool     // its conversation's new replies skip the Inbox
+	// Attachments can be opened, not only saved.
+	openFiles bool
 	// Left the mailing list, or leaving it, with one click.
 	unsubscribed bool
 	guessed      map[int64]string // unsubscribe links found in bodies read so far, "" for none
@@ -442,7 +444,7 @@ func (a *app) openMessage(m store.Message) {
 
 	r := &reader{thread: thread, bodies: map[int64]courrier.Body{}, open: map[int64]bool{}, quotes: map[int64]bool{},
 		wasSeen: map[int64]bool{}, asked: map[int64]bool{}, remote: a.set.RemoteImages, mine: a.myAddrs(), answers: map[string]string{},
-		mineIn: a.myAddrsIn(), muted: a.isMuted(thread)}
+		mineIn: a.myAddrsIn(), muted: a.isMuted(thread), openFiles: a.openPath != nil}
 	r.m = thread[len(thread)-1] // the newest, else the newest unread
 	for _, x := range thread {
 		r.wasSeen[x.ID] = x.Seen

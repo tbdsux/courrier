@@ -172,6 +172,7 @@
   "editorUnderlineTip": "Subrayado (⌘U)",
   "errAuth": "usuario o contraseña incorrectos",
   "errFetchMessage": "No se pudo obtener el mensaje: {error}",
+  "errFileName": "el sistema no admite este nombre de archivo",
   "errKeychain": "no se pudo leer la contraseña del llavero",
   "errNotConnected": "sin conexión con el servidor",
   "errProtocol": "respuesta inesperada del servidor",
