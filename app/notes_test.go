@@ -581,6 +581,20 @@ func TestInviteOutdated(t *testing.T) {
 		t.Errorf("answers offered on %v, want the newest request's", got)
 	}
 
+	// A later message still being fetched may be a newer request.
+	r.thread = append(r.thread, store.Message{ID: 5})
+	r.pending = 1
+
+	if got := answerable(); len(got) != 0 {
+		t.Errorf("answers offered on %v while a later message is fetched", got)
+	}
+
+	r.pending = 0 // it failed to come
+
+	if got := answerable(); !slices.Equal(got, []int64{2}) {
+		t.Errorf("answers offered on %v once the fetch ended, want the newest request's", got)
+	}
+
 	r.thread = append(r.thread, store.Message{ID: 4})
 	r.bodies[4] = inv("CANCEL", 1)
 

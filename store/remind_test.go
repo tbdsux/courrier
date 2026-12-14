@@ -171,10 +171,11 @@ func TestFollowUpMineFromAlias(t *testing.T) {
 			must(t, s.Remind(sent[0], r.Due))
 		}
 
-		nudge := mail.Header{UID: 2, MessageID: "n@x", FromAddr: "a+work@example.com", Subject: "Re: Plan", Date: time.Unix(2000, 0), Refs: []string{"s@x"}}
-		must(t, s.AddHeaders(acc, "Sent", []mail.Header{nudge}))
-		nudge.UID = 1
+		// The copy in All Mail can sync before the one in Sent.
+		nudge := mail.Header{UID: 1, MessageID: "n@x", FromAddr: "a+work@example.com", Subject: "Re: Plan", Date: time.Unix(2000, 0), Refs: []string{"s@x"}}
 		must(t, s.AddHeaders(acc, "All Mail", []mail.Header{nudge}))
+		nudge.UID = 2
+		must(t, s.AddHeaders(acc, "Sent", []mail.Header{nudge}))
 		must(t, s.AddHeaders(acc, "Drafts", []mail.Header{{UID: 1, MessageID: "d@x", FromAddr: "a+work@example.com", Subject: "Re: Plan", Date: time.Unix(3000, 0), Refs: []string{"s@x"}}}))
 
 		if !after {

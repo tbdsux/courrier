@@ -12,15 +12,16 @@ import (
 // A reminder brings back a message I sent at due_at, unless someone else
 // has answered it by then. Like a snooze it is found by its Message-ID, as
 // its UID changes as it moves; its subject says what it was once the
-// message has left the cache. answered is set as a reply arrives, so the
-// reply still counts after it is archived or deleted.
+// message has left the cache. answers lists the Message-IDs of the replies
+// as they arrive, so a reply still counts after it is archived or deleted,
+// and one that turns out to be mine (its copy in Sent came later) doesn't.
 const remindSchema = `;
 CREATE TABLE IF NOT EXISTS reminders (
   account_id  INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   message_id  TEXT NOT NULL,
   subject     TEXT NOT NULL DEFAULT '',
   due_at      INTEGER NOT NULL,
-  answered    INTEGER NOT NULL DEFAULT 0,
+  answers     TEXT NOT NULL DEFAULT '[]',
   PRIMARY KEY (account_id, message_id)
 )`
 
@@ -65,7 +66,8 @@ func (s *Store) Reminders() ([]Reminder, error) {
 // the message, that is all; else it is returned with nudge true, flagged
 // if the cache still has it, or with only what the reminder knows if not.
 func (s *Store) FollowUp(r Reminder) (m Message, nudge bool, err error) {
-	rows, err := s.db.Query(ctx, "SELECT answered FROM reminders WHERE account_id = ? AND message_id = ?", r.AccountID, r.MessageID)
+	rows, err := s.db.Query(ctx, "SELECT EXISTS (SELECT 1 FROM json_each(answers) j WHERE NOT "+mineCopy("j.value")+`)
+FROM reminders WHERE account_id = ? AND message_id = ?`, r.AccountID, r.MessageID)
 	if err != nil {
 		return m, false, err
 	}
@@ -129,18 +131,16 @@ WHERE m.thread_id IN (SELECT thread_id FROM thread_refs WHERE account_id IN (SEL
 	return slices.ContainsFunc(rows.Values, func(r []any) bool { return !mail.IsNoReply(r[0].(string)) }), nil
 }
 
-// answerStmts marks answered the reminders of the messages h replies to,
-// as replied would count it: not from me, nor from a machine. fargs name
-// the folder h arrives in, as folderID's do.
-// shortcut: a copy of my mail from an alias that syncs before the one in
-// Sent (Gmail's All Mail, when opened) still counts; record which message
-// answered, to drop it once Sent has it, if that matters.
+// answerStmts adds h to the answers of the reminders of the messages it
+// replies to, as replied would count it: not from me, nor from a machine.
+// fargs name the folder h arrives in, as folderID's do.
 func answerStmts(fargs []any, h mail.Header) []sqlite.Statement {
 	if len(h.Refs) == 0 || h.Auto || h.FromAddr == "" || mail.IsNoReply(h.FromAddr) {
 		return nil
 	}
 
-	return []sqlite.Statement{{SQL: `UPDATE reminders SET answered = 1 WHERE message_id IN (SELECT value FROM json_each(?1))
+	return []sqlite.Statement{{SQL: `UPDATE reminders SET answers = json_insert(answers, '$[#]', ?5) WHERE message_id IN (SELECT value FROM json_each(?1))
+  AND NOT EXISTS (SELECT 1 FROM json_each(answers) WHERE value = ?5)
   AND lower(?2) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)
   AND (SELECT special FROM folders WHERE account_id = ?3 AND path = ?4) NOT IN ('sent', 'drafts') AND NOT ` + mineCopy("?5"),
 		Args: append(append([]any{jsonList(h.Refs), h.FromAddr}, fargs...), h.MessageID)}}
