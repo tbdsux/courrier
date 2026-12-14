@@ -276,7 +276,8 @@ func rsvpPref(inv courrier.Invite, attendee string) string {
 // attendee is the address of mine that m's invite, inv, invites: of m's
 // account first, which answers it. It is "" when the conversation has a
 // newer request or a cancel of the event, as the organizer ignores answers
-// to an old version.
+// to an old version, or while a later message, which may be one, is still
+// being fetched.
 func (r *reader) attendee(m store.Message, inv *courrier.Invite) string {
 	if inv == nil {
 		return ""
@@ -284,7 +285,12 @@ func (r *reader) attendee(m store.Message, inv *courrier.Invite) string {
 
 	later := false
 	for _, x := range r.thread {
-		if o := r.bodies[x.ID].Invite; o != nil && inv.OutdatedBy(o, later) {
+		b, has := r.bodies[x.ID]
+		if later && !has && r.pending > 0 {
+			return ""
+		}
+
+		if o := b.Invite; o != nil && inv.OutdatedBy(o, later) {
 			return ""
 		}
 

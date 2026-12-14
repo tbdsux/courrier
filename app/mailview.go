@@ -495,10 +495,6 @@ func (a *app) loadBodies(r *reader) {
 		if m.HasBody {
 			r.bodies[m.ID] = b
 
-			if at := r.attendee(m, b.Invite); at != "" {
-				r.answers[rsvpPref(*b.Invite, at)] = a.st.Pref(rsvpPref(*b.Invite, at))
-			}
-
 			if hasRemote(b.HTML) {
 				remote = true
 				trusted = trusted && a.imagesTrusted(m, b)
@@ -526,6 +522,14 @@ func (a *app) loadBodies(r *reader) {
 				a.reloadMail()
 			})
 		})
+	}
+
+	for _, m := range r.thread { // after the loop, so attendee sees every body here
+		if inv := r.bodies[m.ID].Invite; inv != nil {
+			if at := r.attendee(m, inv); at != "" {
+				r.answers[rsvpPref(*inv, at)] = a.st.Pref(rsvpPref(*inv, at))
+			}
+		}
 	}
 
 	// Unasked, images load only once the whole conversation is here, and
