@@ -336,10 +336,8 @@ func (a *app) accountOf(f store.Folder) string {
 func (a *app) newMail(account int64, news []courrier.NewMail) []store.Message {
 	var ms []store.Message
 	for _, n := range news {
-		for _, uid := range n.UIDs {
-			if m, ok, err := a.st.MessageByUID(account, n.Path, uid); err == nil && ok {
-				ms = append(ms, m)
-			}
+		if got, err := a.st.MessagesByUID(account, n.Path, n.UIDs); err == nil {
+			ms = append(ms, got...)
 		}
 	}
 
