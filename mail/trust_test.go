@@ -96,6 +96,10 @@ func TestTrackers(t *testing.T) {
 		{"pixel by attribute", `<img src="https://t.example.com/p.gif" width="1" height="1">`, 1},
 		{"zero wide", `<IMG SRC="http://t.example.com/p" WIDTH=0>`, 1},
 		{"pixel by style", `<img src="https://u1.ct.example.net/x" style="height:1px !important; width: 1px">`, 1},
+		{"important in capitals", `<img src="https://t.example.com/p" style="width:1px !IMPORTANT;height:1px !IMPORTANT">`, 1},
+		{"pixel in inches", `<img src="https://t.example.com/p" style="width:0.01in;height:0.01in">`, 1},
+		{"pixel in points", `<img src="https://t.example.com/p" style="width:0.75pt;height:0.75PT">`, 1},
+		{"zero in any unit", `<img src="https://t.example.com/p" style="width:0em;height:0%">`, 1},
 		{"hidden pixel", `<img src="https://t.example.com/a.png" width="1" height="1" style="display:none">`, 1},
 		{"mailchimp", `<img src="https://example.us1.list-manage.com/track/open.php?u=1&id=2">`, 1},
 		{"sendgrid", `<img src="https://links.shop.example/wf/open?upn=abc">`, 1},
@@ -109,6 +113,9 @@ func TestTrackers(t *testing.T) {
 		{"cid spacer", `<img src="cid:spacer" width="1" height="1">`, 0},
 		{"gmail proxy", `<img src="https://ci3.googleusercontent.com/proxy/abc#https://example.us1.list-manage.com/track/open.php">`, 0},
 		{"mailgun path elsewhere", `<img src="https://cdn.example.com/o/logo.png">`, 0},
+		{"mailgun path no token", `<img src="https://email.brand.com/o/logo.png" width="200">`, 0},
+		{"em sized", `<img src="https://cdn.example.com/icon.png" style="width:1em;height:1em">`, 0},
+		{"points sized", `<img src="https://cdn.example.com/icon.png" style="width:2pt;height:2pt">`, 0},
 		{"not an image", `<iframe src="https://t.example.com/p" width="1"></iframe>`, 0},
 
 		// Images that a style sheet may show, for dark mode or a phone.

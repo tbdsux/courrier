@@ -279,7 +279,7 @@ func site(host string) string {
 var trackerURLs = []struct{ host, path string }{
 	{"list-manage.com", "/track/open"}, // Mailchimp
 	{"", "/wf/open"},                   // SendGrid, on any domain the sender brands
-	{"email.", "/o/"},                  // Mailgun's tracking domain
+	{"email.", "/o/eJ"},                // Mailgun's tracking domain; its token is zlib in base64
 	{"r.superhuman.com", "/"},
 	{"t.yesware.com", "/"},
 	{"mailtrack.io", "/trace/"},
@@ -379,12 +379,19 @@ func tinyBox(attrs []html.Attribute) bool {
 	return (tinySize(w) || tinySize(h)) && (w == "" || tinySize(w)) && (h == "" || tinySize(h))
 }
 
-// tinySize tells a CSS or HTML length of at most one pixel: "0", "1px".
+// pixels are how many pixels a CSS absolute unit of length is, by its
+// name; a number alone is in pixels.
+var pixels = map[string]float64{"": 1, "px": 1, "in": 96, "cm": 96 / 2.54, "mm": 96 / 25.4, "q": 96 / 101.6, "pt": 96.0 / 72, "pc": 16}
+
+// tinySize tells a CSS or HTML length of at most one pixel: "0", "1px",
+// "0.01in", or 0 in any unit.
 func tinySize(v string) bool {
 	v = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(v), "!important"))
-	n, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(v, "px")), 64)
+	num := strings.TrimRight(v, "abcdefghijklmnopqrstuvwxyz%")
+	n, err := strconv.ParseFloat(strings.TrimSpace(num), 64)
+	px, ok := pixels[v[len(num):]]
 
-	return err == nil && n <= 1
+	return err == nil && (n == 0 || ok && n*px <= 1)
 }
 
 // trackers counts the images of HTML that tell the sender it was opened.
@@ -402,4 +409,33 @@ func trackers(src string) int {
 	}
 
 	return n
+}
+
+// withoutTrackers is HTML without its images that tell the sender it was
+// opened, so a reply or a forward doesn't carry them on.
+func withoutTrackers(src string) string {
+	doc, err := html.Parse(strings.NewReader(src))
+	if err != nil {
+		return src
+	}
+
+	var drop []*html.Node
+	for d := range doc.Descendants() {
+		if IsTracker(d) {
+			drop = append(drop, d)
+		}
+	}
+
+	if len(drop) == 0 {
+		return src
+	}
+
+	for _, d := range drop {
+		d.Parent.RemoveChild(d)
+	}
+
+	var b strings.Builder
+	html.Render(&b, doc)
+
+	return b.String()
 }
