@@ -125,6 +125,17 @@ func TestMoveAndUndo(t *testing.T) {
 		t.Errorf("restored counts %+v", f)
 	}
 
+	// Its reply links and auto mark come back too.
+	_, err = s.db.Execute(ctx, `UPDATE messages SET refs = '["s@x"]', auto = 1 WHERE id = ?`, ms[2].ID)
+	must(t, err)
+	u, err = s.Move([]int64{ms[2].ID}, 0, "archive")
+	must(t, err)
+	must(t, s.Restore(u))
+
+	if rows, err := s.db.Query(ctx, "SELECT refs, auto FROM messages WHERE folder_id = ? AND uid = ?", inbox, int64(ms[2].UID)); err != nil || len(rows.Values) != 1 || rows.Values[0][0] != `["s@x"]` || rows.Values[0][1] != int64(1) {
+		t.Errorf("restored refs and auto %v %v", rows, err)
+	}
+
 	// Undone after: moved back by the UIDs the server gave.
 	ms, _ = s.Messages(inbox, 10)
 	u, err = s.Move([]int64{ms[0].ID}, 0, "archive")

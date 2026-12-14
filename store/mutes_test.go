@@ -205,6 +205,28 @@ func TestMuteComeBack(t *testing.T) {
 	}
 }
 
+// A message of a muted conversation that reaches another account only
+// later is new there, not back: it is muted too.
+func TestMuteLateCopy(t *testing.T) {
+	s, _ := open(t)
+	a1, a2 := account(t, s), account(t, s)
+	for _, acc := range []int64{a1, a2} {
+		must(t, s.SetFolders(acc, []mail.Folder{{Path: "INBOX", Special: "inbox", UIDValidity: 1}}))
+	}
+
+	must(t, s.AddHeaders(a1, "INBOX", []mail.Header{msg(1, "a@x", "Plan"), msg(2, "b@x", "Re: Plan", "a@x")}))
+	first, _, err := s.MessageByUID(a1, "INBOX", 1)
+	must(t, err)
+	mute(t, s, first.Thread)
+	must(t, s.AddHeaders(a2, "INBOX", []mail.Header{unread(1, "b@x", "Re: Plan", "a@x")}))
+	late, _, err := s.MessageByUID(a2, "INBOX", 1)
+	must(t, err)
+
+	if _, n, err := s.SortMuted([]Message{late}); err != nil || n != 1 {
+		t.Errorf("muted %d of the late copy: %v", n, err)
+	}
+}
+
 // Mail without a Message-ID can't be muted: no reply could name it.
 func TestMuteNoMessageID(t *testing.T) {
 	s, _ := open(t)
