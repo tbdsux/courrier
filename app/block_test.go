@@ -135,7 +135,8 @@ func TestUnblockEveryRule(t *testing.T) {
 	off := store.Rule{AccountID: acc, Name: "Block bob@example.com", Query: "from:<bob@example.com>", Actions: junk}
 	all := store.Rule{Name: "Block bob@example.com", Query: "from:<bob@example.com>", Actions: junk, Enabled: true}
 	noise := store.Rule{AccountID: acc, Name: "Bob noise", Query: "from:<bob@example.com>", Actions: []store.RuleAction{{Op: "quiet"}, {Op: "junk"}, {Op: "read"}}, Enabled: true}
-	for _, r := range []*store.Rule{&off, &all, &noise} {
+	flag := store.Rule{AccountID: acc, Name: "Block bob@example.com", Query: "from:<bob@example.com>", Actions: []store.RuleAction{{Op: "junk"}, {Op: "flag"}}, Enabled: true}
+	for _, r := range []*store.Rule{&off, &all, &noise, &flag} {
 		if err := st.SaveRule(r); err != nil {
 			t.Fatal(err)
 		}
@@ -154,9 +155,15 @@ func TestUnblockEveryRule(t *testing.T) {
 
 	tt.Frame()
 
-	// The user's rule loses the block's actions alone.
-	if rs, _ := st.Rules(); len(rs) != 1 || rs[0].ID != noise.ID || !reflect.DeepEqual(rs[0].Actions, []store.RuleAction{{Op: "read"}}) || !rs[0].Enabled {
+	// The user's rules lose the block's actions alone, and its name, which
+	// no longer says what they do.
+	rs, _ := st.Rules()
+	if len(rs) != 2 || rs[0].ID != noise.ID || !reflect.DeepEqual(rs[0].Actions, []store.RuleAction{{Op: "read"}}) || !rs[0].Enabled {
 		t.Errorf("left %+v", rs)
+	}
+
+	if len(rs) == 2 && (rs[1].Name != "from:<bob@example.com>" || !reflect.DeepEqual(rs[1].Actions, []store.RuleAction{{Op: "flag"}})) {
+		t.Errorf("kept %+v", rs[1])
 	}
 }
 

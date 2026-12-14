@@ -106,7 +106,8 @@ func (a *app) unblock(rs []store.Rule, addr string) {
 }
 
 // dropBlocks takes the junk and quiet actions out of rs, the rules that
-// block addr, and deletes each left with no other.
+// block addr, and deletes each left with no other. One that keeps others
+// loses the name a block gave it, in any language, for the dialog's.
 func (a *app) dropBlocks(rs []store.Rule, addr string) error {
 	defer a.reloadRules()
 
@@ -118,6 +119,10 @@ func (a *app) dropBlocks(rs []store.Rule, addr string) error {
 			}
 
 			continue
+		}
+
+		if slices.ContainsFunc(locales.Catalog.Languages(), func(l string) bool { return strings.EqualFold(r.Name, locales.In(l).ActionBlock(addr)) }) {
+			r.Name = r.Query
 		}
 
 		if err := a.st.SaveRule(&r); err != nil {
