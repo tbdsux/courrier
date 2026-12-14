@@ -290,7 +290,9 @@ func (r *reader) attendee(m store.Message, inv *courrier.Invite) string {
 			return ""
 		}
 
-		if o := b.Invite; o != nil && inv.OutdatedBy(o, later) {
+		// A later copy of the same version counts from its organizer alone:
+		// a forward of the invite doesn't take its answers.
+		if o := b.Invite; o != nil && inv.OutdatedBy(o, later && (o.Method != "REQUEST" || strings.EqualFold(x.FromAddr, o.OrganizerAddr))) {
 			return ""
 		}
 

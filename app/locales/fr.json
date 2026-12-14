@@ -648,6 +648,7 @@
   "toastNoReplies": "Réponse impossible : l’expéditeur n’accepte pas de réponses.",
   "toastNoReplyAddress": "Réponse impossible : le message n’a pas d’adresse à laquelle répondre.",
   "toastNotJunk": "Déplacé vers la boîte de réception",
+  "toastNotJunkUnblocked": "{count, plural, one {Déplacé vers la boîte de réception et expéditeur débloqué} many {Déplacé vers la boîte de réception et # expéditeurs débloqués} other {Déplacé vers la boîte de réception et # expéditeurs débloqués}}",
   "toastOfflineAttachments": "Hors ligne : les pièces jointes ne sont pas transférées.",
   "toastOpenAttachmentFailed": "Impossible d’ouvrir {name} : {error}",
   "toastOpenDraftFailed": "Impossible d’ouvrir le brouillon : {error}",

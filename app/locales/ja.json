@@ -593,6 +593,7 @@
   "toastNoReplies": "返信できません: 差出人は返信を受け付けていません。",
   "toastNoReplyAddress": "返信できません: メッセージに返信先のアドレスがありません。",
   "toastNotJunk": "受信に移動しました",
+  "toastNotJunkUnblocked": "{count, plural, other {受信に移動し、送信者#人のブロックを解除しました}}",
   "toastOfflineAttachments": "オフライン: 添付ファイルは転送されません。",
   "toastOpenAttachmentFailed": "{name}を開けませんでした: {error}",
   "toastOpenDraftFailed": "下書きを開けませんでした: {error}",

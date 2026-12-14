@@ -336,10 +336,8 @@ func (a *app) accountOf(f store.Folder) string {
 func (a *app) newMail(account int64, news []courrier.NewMail) []store.Message {
 	var ms []store.Message
 	for _, n := range news {
-		for _, uid := range n.UIDs {
-			if m, ok, err := a.st.MessageByUID(account, n.Path, uid); err == nil && ok {
-				ms = append(ms, m)
-			}
+		if got, err := a.st.MessagesByUID(account, n.Path, n.UIDs); err == nil {
+			ms = append(ms, got...)
 		}
 	}
 
@@ -376,9 +374,16 @@ func (a *app) sortNew(ms []store.Message) []store.Message {
 		}
 	}
 
-	blocks := slices.DeleteFunc(slices.Clone(a.rules), func(r store.Rule) bool { return !slices.Contains(r.Actions, store.RuleAction{Op: "junk"}) })
-	if len(read) > 0 && len(blocks) > 0 {
-		_, n, err := a.st.ApplyRules(read, blocks)
+	var blocked []store.Message
+	var blocks []store.Rule
+	for _, m := range read {
+		if rs := a.blockers(m); len(rs) > 0 {
+			blocked, blocks = append(blocked, m), append(blocks, rs[0])
+		}
+	}
+
+	if len(blocked) > 0 {
+		_, n, err := a.st.ApplyRules(blocked, blocks)
 		if err != nil {
 			a.toast = locales.ToastRunRulesFailed(err.Error())
 		}

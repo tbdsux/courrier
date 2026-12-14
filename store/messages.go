@@ -458,6 +458,23 @@ func (s *Store) MessageByUID(account int64, path string, uid uint32) (m Message,
 	return scanMessage(rows.Values[0]), true, nil
 }
 
+// MessagesByUID returns the cached messages of uids in account's folder
+// at path, in one query: the UIDs gone from the cache have none.
+func (s *Store) MessagesByUID(account int64, path string, uids []uint32) ([]Message, error) {
+	rows, err := s.db.Query(ctx, "SELECT "+messageCols+" FROM messages m JOIN folders f ON f.id = m.folder_id WHERE m.folder_id = "+folderID+
+		" AND m.uid IN (SELECT value FROM json_each(?)) ORDER BY m.uid", account, path, jsonList(uids))
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]Message, len(rows.Values))
+	for i, r := range rows.Values {
+		out[i] = scanMessage(r)
+	}
+
+	return out, nil
+}
+
 // Raw returns the message as downloaded, kept for POP3 mail only.
 func (s *Store) Raw(id int64) ([]byte, error) {
 	rows, err := s.db.Query(ctx, "SELECT raw FROM messages WHERE id = ?", id)

@@ -95,27 +95,42 @@ func (a *app) block(m store.Message) {
 	}
 }
 
-// unblock stops rs, every rule that blocks addr, blocking it: each loses
-// its junk and quiet actions, and is deleted when it has no other.
+// unblock stops rs, every rule that blocks addr, blocking it.
 func (a *app) unblock(rs []store.Rule, addr string) {
+	if err := a.dropBlocks(rs, addr); err != nil {
+		a.toast = locales.ToastChangeFailed(err.Error())
+		return
+	}
+
+	a.toast = locales.ToastUnblocked(addr)
+}
+
+// dropBlocks takes the junk and quiet actions out of rs, the rules that
+// block addr, and deletes each left with no other. One that keeps others
+// loses the name a block gave it, in any language, for the dialog's.
+func (a *app) dropBlocks(rs []store.Rule, addr string) error {
 	defer a.reloadRules()
 
 	for _, r := range rs {
 		r.Actions = slices.DeleteFunc(slices.Clone(r.Actions), func(x store.RuleAction) bool { return x.Op == "junk" || x.Op == "quiet" })
-		var err error
 		if len(r.Actions) == 0 {
-			err = a.st.DeleteRule(r.ID)
-		} else {
-			err = a.st.SaveRule(&r)
+			if err := a.st.DeleteRule(r.ID); err != nil {
+				return err
+			}
+
+			continue
 		}
 
-		if err != nil {
-			a.toast = locales.ToastChangeFailed(err.Error())
-			return
+		if slices.ContainsFunc(locales.Catalog.Languages(), func(l string) bool { return strings.EqualFold(r.Name, locales.In(l).ActionBlock(addr)) }) {
+			r.Name = r.Query
+		}
+
+		if err := a.st.SaveRule(&r); err != nil {
+			return err
 		}
 	}
 
-	a.toast = locales.ToastUnblocked(addr)
+	return nil
 }
 
 // blockDialog asks before blocking a sender.

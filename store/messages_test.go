@@ -73,6 +73,10 @@ func TestMailCache(t *testing.T) {
 		t.Errorf("missing UID found: %v %v", ok, err)
 	}
 
+	if ms, err := s.MessagesByUID(acc, "INBOX", []uint32{5, 99, 3}); err != nil || len(ms) != 2 || ms[0].Subject != "M3" || ms[1].UID != 5 {
+		t.Errorf("by UIDs: %+v %v", ms, err)
+	}
+
 	// Flags of the cached window, and messages gone from the server.
 	must(t, s.SyncFlags(acc, "INBOX", 1, 5, map[uint32]mail.Flags{1: {Seen: true}, 2: {Flagged: true}, 5: {}}))
 	ms, _ = s.Messages(inbox.ID, 10)

@@ -593,6 +593,7 @@
   "toastNoReplies": "无法回复：发件人不接受回复。",
   "toastNoReplyAddress": "无法回复：该邮件没有可回复的地址。",
   "toastNotJunk": "已移到收件箱",
+  "toastNotJunkUnblocked": "{count, plural, other {已移到收件箱，并取消屏蔽 # 位发件人}}",
   "toastOfflineAttachments": "离线：附件不会被转发。",
   "toastOpenAttachmentFailed": "无法打开 {name}：{error}",
   "toastOpenDraftFailed": "无法打开草稿：{error}",
