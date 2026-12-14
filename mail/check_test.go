@@ -137,6 +137,7 @@ func TestIMAPServerLateLogout(t *testing.T) {
 			}
 		}
 	}
+
 	first, next := dial(), dial()
 	next("a1 LOGIN {4}", "+ go on")
 	first("a2 LOGOUT", "a2 OK bye")

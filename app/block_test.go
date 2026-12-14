@@ -248,6 +248,7 @@ func TestBlockGoneMessage(t *testing.T) {
 func TestBlockedMailReadElsewhere(t *testing.T) {
 	a, _, st, acc := actionsApp(t)
 	shown := notified(a)
+
 	if _, err := st.Block(acc, "eve@example.com", "Block eve@example.com"); err != nil {
 		t.Fatal(err)
 	}
