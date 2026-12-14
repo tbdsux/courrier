@@ -28,6 +28,7 @@ func TestSearch(t *testing.T) {
 	must(t, s.AddHeaders(acc, "INBOX", []mail.Header{
 		{UID: 1, FromName: "Bob Lee", FromAddr: "bob@example.com", Subject: "Launch plan", Snippet: "ship the launch on Monday", Date: day},
 		{UID: 2, FromName: "Ann", FromAddr: "ann@example.com", Subject: "Lunch at the café", Date: day.Add(time.Hour), Flags: mail.Flags{Seen: true}},
+		{UID: 3, FromName: "Bob", FromAddr: "bob@example.com.au", Subject: "G'day", Date: day.Add(2 * time.Hour), Flags: mail.Flags{Seen: true}},
 	}))
 
 	must(t, s.AddHeaders(acc, "Projects", []mail.Header{{UID: 1, FromName: "Bob Lee", FromAddr: "bob@example.com", Subject: "Budget", Date: day, HasAttach: true}}))
@@ -38,14 +39,15 @@ func TestSearch(t *testing.T) {
 		folder int64
 		want   string
 	}{
-		{"laun", inbox, "Launch plan"},               // a prefix
-		{"cafe", inbox, "Lunch at the café"},         // without its accent
-		{"from:bob is:unread", inbox, "Launch plan"}, // operators
-		{"from:bob", AllMail, "Budget,Launch plan"},  // every folder
-		{"from:bob", projects, "Budget"},             // this folder
-		{"has:attachment", AllMail, "Budget"},        // a filter alone
-		{`"the launch"`, inbox, "Launch plan"},       // a phrase
-		{"subject:monday", inbox, ""},                // not in the subject
+		{"laun", inbox, "Launch plan"},                            // a prefix
+		{"cafe", inbox, "Lunch at the café"},                      // without its accent
+		{"from:bob is:unread", inbox, "Launch plan"},              // operators
+		{"from:bob", AllMail, "G'day,Budget,Launch plan"},         // every folder
+		{"from:<BOB@example.com>", AllMail, "Budget,Launch plan"}, // that sender alone, as a rule
+		{"from:bob", projects, "Budget"},                          // this folder
+		{"has:attachment", AllMail, "Budget"},                     // a filter alone
+		{`"the launch"`, inbox, "Launch plan"},                    // a phrase
+		{"subject:monday", inbox, ""},                             // not in the subject
 		{"is:flagged", inbox, ""},
 	} {
 		if got := strings.Join(subjectsOf(t, s, c.q, c.folder), ","); got != c.want {
