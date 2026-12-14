@@ -1792,6 +1792,16 @@ func (msgs Messages) ErrKeychain() string {
 	return Catalog.Format(msgs.locale, "errKeychain", nil)
 }
 
+// ErrMarkDownloaded says "can't mark it as downloaded: {error}"
+// in the language the app shows.
+func ErrMarkDownloaded(error string) string { return In(i18n.Locale()).ErrMarkDownloaded(error) }
+
+// ErrMarkDownloaded says "can't mark it as downloaded: {error}"
+// in the language of msgs.
+func (msgs Messages) ErrMarkDownloaded(error string) string {
+	return Catalog.Format(msgs.locale, "errMarkDownloaded", map[string]any{"error": error})
+}
+
 // ErrNotConnected says "not connected to the server"
 // in the language the app shows.
 func ErrNotConnected() string { return In(i18n.Locale()).ErrNotConnected() }

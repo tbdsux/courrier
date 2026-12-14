@@ -592,7 +592,7 @@ func quarantine(path string) error {
 	}
 
 	if err != nil {
-		return fmt.Errorf("can't mark it as downloaded: %w", err)
+		return errors.New(locales.ErrMarkDownloaded(err.Error()))
 	}
 
 	return nil

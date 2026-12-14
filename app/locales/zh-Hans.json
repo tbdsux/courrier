@@ -174,6 +174,7 @@
   "errFetchMessage": "无法获取邮件：{error}",
   "errFileName": "系统不允许使用此文件名",
   "errKeychain": "无法从钥匙串读取密码",
+  "errMarkDownloaded": "无法将其标记为已下载：{error}",
   "errNotConnected": "未连接到服务器",
   "errProtocol": "服务器返回了意外的响应",
   "errReadAccounts": "无法读取你的账户：{error}",
