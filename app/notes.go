@@ -167,9 +167,10 @@ func (a *app) trustNotes(c *ui.Context, r *reader) {
 }
 
 // reminderNote says when my message in r's conversation comes back if no
-// one replies, and offers to cancel that. Its slot stays when there's no
-// note, so what follows, as the reply being written, keeps its place and
-// state (focus, caret) when the note comes and goes on the minute tick.
+// one replies, or, once due, that it waits for mail to sync to tell, and
+// offers to cancel that. Its slot stays when there's no note, so what
+// follows, as the reply being written, keeps its place and state (focus,
+// caret) when the note comes and goes on the minute tick.
 func (a *app) reminderNote(c *ui.Context, r *reader) {
 	ui.Column(c).Children(func() {
 		for _, m := range slices.Backward(r.thread) {
@@ -178,9 +179,15 @@ func (a *app) reminderNote(c *ui.Context, r *reader) {
 				continue
 			}
 
+			now := time.Now()
+			text := locales.NoteRemind(laterLabel(due, now))
+			if !due.After(now) {
+				text = locales.NoteRemindWaiting()
+			}
+
 			t := c.Theme()
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 24).Background(t.Accent.Alpha(0.12)).Children(func() {
-				ui.Text(c, locales.NoteRemind(laterLabel(due, time.Now()))).Wrap().Grow(1).Shrink(1)
+				ui.Text(c, text).Wrap().Grow(1).Shrink(1)
 
 				if ui.Button(c, locales.RemindCancel()).Clicked() {
 					a.cancelReminder(m)
@@ -267,10 +274,21 @@ func rsvpPref(inv courrier.Invite, attendee string) string {
 }
 
 // attendee is the address of mine that m's invite, inv, invites: of m's
-// account first, which answers it.
+// account first, which answers it. It is "" when the conversation has a
+// newer request or a cancel of the event, as the organizer ignores answers
+// to an old version.
 func (r *reader) attendee(m store.Message, inv *courrier.Invite) string {
 	if inv == nil {
 		return ""
+	}
+
+	later := false
+	for _, x := range r.thread {
+		if o := r.bodies[x.ID].Invite; o != nil && inv.OutdatedBy(o, later) {
+			return ""
+		}
+
+		later = later || x.ID == m.ID
 	}
 
 	return cmp.Or(inv.Attendee(r.mineIn[m.AccountID]), inv.Attendee(r.mine))
@@ -337,12 +355,8 @@ func (a *app) answerInvite(r *reader, m store.Message, partstat string) {
 	now := time.Now()
 	d := courrier.InviteReply(*inv, &netmail.Address{Name: from.Name, Address: from.Email}, me, partstat, now)
 	raw, rcpts, err := courrier.Build(d, now)
-	if err == nil {
-		_, err = a.st.Enqueue(from.AccountID, 0, courrier.Outgoing{Raw: raw, Rcpts: rcpts, SendAfter: now}, d.To)
-	}
-
-	if err == nil {
-		err = a.st.SetPref(rsvpPref(*inv, me), partstat)
+	if err == nil { // the organizer isn't made a contact: the invite may be spam
+		_, err = a.st.Enqueue(from.AccountID, 0, courrier.Outgoing{Raw: raw, Rcpts: rcpts, SendAfter: now}, "")
 	}
 
 	if err != nil {
@@ -350,6 +364,9 @@ func (a *app) answerInvite(r *reader, m store.Message, partstat string) {
 		return
 	}
 
+	// The answer is queued: failing to keep it only shows no button chosen
+	// once the conversation opens again.
+	a.st.SetPref(rsvpPref(*inv, me), partstat)
 	r.answers[rsvpPref(*inv, me)] = partstat
 
 	if s := a.syncer(from.AccountID); s != nil {

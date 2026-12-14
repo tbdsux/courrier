@@ -356,11 +356,11 @@ func (o Original) text() string {
 // editor runs together; a div is often only a line.
 var blockEnd = regexp.MustCompile(`(?i)</(p|h[1-6]|ul|ol|blockquote|table|tr)>`)
 
-// bodyHTML is o's message as HTML, with blank lines between its blocks, or
-// its text a line at a time when it has none.
+// bodyHTML is o's message as HTML, with blank lines between its blocks and
+// no trackers, or its text a line at a time when it has none.
 func (o Original) bodyHTML() string {
 	if strings.TrimSpace(o.HTML) != "" {
-		return blockEnd.ReplaceAllString(o.HTML, "$0<p><br></p>")
+		return blockEnd.ReplaceAllString(withoutTrackers(o.HTML), "$0<p><br></p>")
 	}
 
 	return strings.ReplaceAll(html.EscapeString(o.text()), "\n", "<br>")

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -37,13 +38,14 @@ func TestBlockSender(t *testing.T) {
 	click(t, tt, 0, "Launch plan")
 	click(t, tt, 0, "Block bob@example.com")
 
-	if !tt.HasText("Block bob@example.com?") {
-		t.Fatal("no alert naming the address")
+	// It names the account, whose mail alone the rule blocks.
+	if !tt.HasText("Block bob@example.com?") || !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Its mail to jane@example.com in your Inbox") }) {
+		t.Fatalf("no alert naming the address and account: %v", tt.Texts())
 	}
 
 	click(t, tt, 0, "Block")
-	rs, _ := st.Rules()
 
+	rs, _ := st.Rules()
 	if len(rs) != 1 || rs[0].Name != "Block bob@example.com" || rs[0].Query != "from:<bob@example.com>" || !rs[0].Enabled {
 		t.Fatalf("rules %+v", rs)
 	}
@@ -127,11 +129,13 @@ func TestBlockOddSender(t *testing.T) {
 func TestUnblockEveryRule(t *testing.T) {
 	a, tt, st, acc := actionsApp(t)
 
-	// An old block, off, and one moved to every account, on.
+	// An old block, off, one moved to every account, on, and one the user
+	// renamed and had mark read too.
 	junk := []store.RuleAction{{Op: "junk"}}
 	off := store.Rule{AccountID: acc, Name: "Block bob@example.com", Query: "from:<bob@example.com>", Actions: junk}
 	all := store.Rule{Name: "Block bob@example.com", Query: "from:<bob@example.com>", Actions: junk, Enabled: true}
-	for _, r := range []*store.Rule{&off, &all} {
+	noise := store.Rule{AccountID: acc, Name: "Bob noise", Query: "from:<bob@example.com>", Actions: []store.RuleAction{{Op: "quiet"}, {Op: "junk"}, {Op: "read"}}, Enabled: true}
+	for _, r := range []*store.Rule{&off, &all, &noise} {
 		if err := st.SaveRule(r); err != nil {
 			t.Fatal(err)
 		}
@@ -150,7 +154,8 @@ func TestUnblockEveryRule(t *testing.T) {
 
 	tt.Frame()
 
-	if rs, _ := st.Rules(); len(rs) != 0 {
+	// The user's rule loses the block's actions alone.
+	if rs, _ := st.Rules(); len(rs) != 1 || rs[0].ID != noise.ID || !reflect.DeepEqual(rs[0].Actions, []store.RuleAction{{Op: "read"}}) || !rs[0].Enabled {
 		t.Errorf("left %+v", rs)
 	}
 }
@@ -186,5 +191,102 @@ func TestUndoBlock(t *testing.T) {
 
 	if got := subjectsShown(a); got != "Newest,Launch plan,Oldest" {
 		t.Errorf("after undo: %s", got)
+	}
+}
+
+// Blocked from mail in Trash, the sender's mail in the Inbox goes to Junk,
+// as the alert says, and that in Trash stays.
+func TestBlockFromTrash(t *testing.T) {
+	a, _, st, acc := actionsApp(t)
+	if err := st.AddHeaders(acc, "Trash", []courrier.Header{{UID: 2, FromAddr: "bob@example.com", Subject: "Binned", Flags: courrier.Flags{Seen: true}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	m, _, _ := st.MessageByUID(acc, "Trash", 2)
+	a.block(m)
+
+	var moved []string
+	for _, x := range actionsOf(st, acc) {
+		if x.Op == "move" {
+			moved = append(moved, x.Path+"→"+x.Dest)
+		}
+	}
+
+	if !slices.Equal(moved, []string{"INBOX→Junk"}) {
+		t.Errorf("moved %v", moved)
+	}
+}
+
+// The message gone while the alert is open: the sender is blocked all the
+// same, and the toast says so.
+func TestBlockGoneMessage(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	click(t, tt, 0, "Launch plan")
+	click(t, tt, 0, "Block bob@example.com")
+
+	m, _, _ := st.MessageByUID(acc, "INBOX", 2)
+	if err := st.Expunge([]int64{m.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	click(t, tt, 0, "Block")
+
+	if len(a.rules) != 1 || !tt.HasText("Blocked bob@example.com") {
+		t.Errorf("rules %+v, texts %v", a.rules, tt.Texts())
+	}
+}
+
+// A blocked sender's mail read elsewhere first goes to Junk too; read mail
+// still isn't notified.
+func TestBlockedMailReadElsewhere(t *testing.T) {
+	a, _, st, acc := actionsApp(t)
+	shown := notified(a)
+	if _, err := st.Block(acc, "eve@example.com", "Block eve@example.com"); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadRules()
+
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{
+		{UID: 4, FromAddr: "eve@example.com", Subject: "Read on the phone", Flags: courrier.Flags{Seen: true}},
+		{UID: 5, FromAddr: "ann@example.com", Subject: "Read too", Flags: courrier.Flags{Seen: true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.notifyNew(acc, a.sortNew(a.newMail(acc, []courrier.NewMail{{Path: "INBOX", UIDs: []uint32{4, 5}}})))
+
+	if len(*shown) != 0 {
+		t.Errorf("notified %+v", *shown)
+	}
+
+	if _, ok, _ := st.MessageByUID(acc, "INBOX", 4); ok {
+		t.Error("the blocked sender's mail stays in the Inbox")
+	}
+
+	// Other rules leave read mail: it may be mail moved back to the Inbox.
+	if _, ok, _ := st.MessageByUID(acc, "INBOX", 5); !ok {
+		t.Error("read mail matched by no block left the Inbox")
+	}
+}
+
+// A read message moved back to the Inbox, which syncs as new, stays there
+// though a rule other than a block files such mail.
+func TestMovedBackStays(t *testing.T) {
+	a, _, st, acc := actionsApp(t)
+	if err := st.SaveRule(&store.Rule{AccountID: acc, Name: "Ann", Query: "from:ann@example.com", Actions: []store.RuleAction{{Op: "archive"}}, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadRules()
+
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 4, FromAddr: "ann@example.com", Subject: "Keep this", Flags: courrier.Flags{Seen: true}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.sortNew(a.newMail(acc, []courrier.NewMail{{Path: "INBOX", UIDs: []uint32{4}}}))
+
+	if _, ok, _ := st.MessageByUID(acc, "INBOX", 4); !ok {
+		t.Error("filed again by the rule")
 	}
 }

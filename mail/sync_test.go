@@ -146,7 +146,7 @@ func syncer(t *testing.T, st *store.Store, acc int64, e mail.Endpoint) (*mail.Sy
 	ch := make(chan mail.Status, 100)
 	s := &mail.Syncer{Account: acc, Endpoint: e, Keep: true, Cache: st, OnChange: func(s mail.Status) { ch <- s }}
 	s.Start()
-	t.Cleanup(s.Stop)
+	t.Cleanup(s.StopWait)
 
 	return s, ch
 }
@@ -719,12 +719,12 @@ func TestNewMailIMAP(t *testing.T) {
 		t.Fatalf("IDLE reported %v", got)
 	}
 
-	// Read elsewhere before the sync: not new. A poll finds it.
+	// Read elsewhere before the sync: new too, for the rules. A poll finds it.
 	u.Append("INBOX", msg("Read", "x"), &imap.AppendOptions{Flags: []imap.Flag{imap.FlagSeen}})
 	put(u, "INBOX", msg("Fresh 2", "new"))
 	s.Refresh("INBOX")
 
-	if got := news(t, ch, "poll", count(4)); fmt.Sprint(got) != "[4]" {
+	if got := news(t, ch, "poll", count(4)); fmt.Sprint(got) != "[3 4]" {
 		t.Fatalf("poll reported %v", got)
 	}
 }

@@ -648,6 +648,29 @@ func TestMuteArchiveFails(t *testing.T) {
 	}
 }
 
+// When it can't tell whether a conversation is muted, it says so rather
+// than showing it as not muted.
+func TestMutedUnknown(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.db")
+	_, tt, _, _ := actionsAppAt(t, path)
+	db, err := sqlite.Open(context.Background(), path, sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer db.Close()
+
+	if _, err := db.Execute(context.Background(), "DROP TABLE muted"); err != nil {
+		t.Fatal(err)
+	}
+
+	click(t, tt, 0, "Launch plan")
+
+	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Couldn't read the mail cache:") }) {
+		t.Errorf("toasts %v", tt.Texts())
+	}
+}
+
 // Rows of muted conversations say Unmute, open or not, and unmute.
 func TestMuteLabel(t *testing.T) {
 	a, tt, st, acc := actionsApp(t)

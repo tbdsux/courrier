@@ -79,6 +79,12 @@ func (s *Store) Search(q mail.Query, folder int64, limit int) ([]Message, error)
 		where += " AND m.flagged = 1"
 	}
 
+	for _, w := range q.From { // from:<address> is that sender alone, as in a rule
+		if addr, ok := mail.Sender(w); ok {
+			where, args = where+" AND m.from_addr = ? COLLATE NOCASE", append(args, addr)
+		}
+	}
+
 	rows, err := s.db.Query(ctx, "SELECT "+cols+" FROM "+from+" JOIN folders f ON f.id = m.folder_id WHERE "+where+" ORDER BY m.date DESC, m.id DESC LIMIT ?",
 		append(args, limit)...)
 	if err != nil {

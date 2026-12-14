@@ -386,8 +386,8 @@ func (ic *imapConn) fetchWith(set imap.NumSet, after uint32, opts *imap.FetchOpt
 // it fetches only the flags changed since the last sync, and looks for
 // deleted mail only when the count of messages says some went.
 // It updates f's counts to the server's, unless counted says f has them
-// already, and returns the UIDs of the unread mail newer than the newest
-// cached, none on a first sync.
+// already, and returns the UIDs of the mail newer than the newest cached,
+// read or not, none on a first sync.
 func (ic *imapConn) syncFolder(cache Cache, account int64, f *Folder, counted bool) (fresh []uint32, err error) {
 	if !counted {
 		st, err := ic.c.Status(f.Path, statusItems).Wait()
@@ -432,9 +432,7 @@ func (ic *imapConn) syncFolder(cache Cache, account int64, f *Folder, counted bo
 	case sel.UIDNext == 0 || uint32(sel.UIDNext) > newest+1: // 0: a server that didn't say
 		hs, err = ic.fetchHeaders(imap.UIDSet{{Start: imap.UID(newest + 1), Stop: 0}}, newest)
 		for _, h := range hs {
-			if !h.Seen {
-				fresh = append(fresh, h.UID)
-			}
+			fresh = append(fresh, h.UID)
 		}
 	}
 

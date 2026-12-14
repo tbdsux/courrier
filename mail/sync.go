@@ -32,7 +32,7 @@ type Status struct {
 	Err     error
 	SendErr error     // why the outbox last failed, nil when it didn't
 	Dropped string    // a change the server refused twice, given up; once
-	New     []NewMail // unread mail come to the Inbox since the last report
+	New     []NewMail // mail come to the Inbox since the last report, read or not
 }
 
 // NewMail is mail a sync added to a folder after its first sync.
@@ -61,6 +61,7 @@ type Syncer struct {
 	asks  chan request // what the user waits for, over a connection of its own
 	ahead chan string  // a folder synced, whose new mail to fetch ahead on that connection
 	stop  context.CancelFunc
+	wg    sync.WaitGroup    // the goroutines of Start; Stop, called on the UI thread, doesn't wait for them
 	known map[string]Folder // the folders last listed, by path
 	// filled holds the folders whose older mail is all cached, as far as
 	// this run knows.
@@ -91,11 +92,11 @@ func (s *Syncer) Start() {
 	s.stop, s.reqs, s.asks, s.ahead = cancel, make(chan request, 32), make(chan request, 32), make(chan string, 1)
 	s.filled = map[string]bool{}
 	s.wake, s.nudge = make(chan struct{}, 1), make(chan struct{}, 1)
-	go s.run(ctx)
-	go s.runOutbox(ctx)
+	s.wg.Go(func() { s.run(ctx) })
+	s.wg.Go(func() { s.runOutbox(ctx) })
 
 	if s.Endpoint.Protocol != "pop3" {
-		go s.runAsks(ctx)
+		s.wg.Go(func() { s.runAsks(ctx) })
 	}
 }
 

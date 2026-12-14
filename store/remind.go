@@ -109,17 +109,19 @@ WHERE f.account_id = ? AND m.message_id = ? ORDER BY f.special = 'sent' DESC, m.
 // Message-ID id: whether mail of any account, in its conversation there,
 // names it in its references and comes from an address that isn't one of
 // my accounts' or identities'. Mail that only shares its subject doesn't
-// count, nor does mail a machine sent: an out-of-office reply, a bounce.
+// count, nor does mail a machine sent: an out-of-office reply, a bounce,
+// nor mail of mine (in Sent or Drafts, or a copy of it) from an alias.
 // It finds the replies cached before the reminder was set; answerStmts
 // records those that arrive after.
 // shortcut: only mail courrier caches counts, so a reply in a folder never
 // opened (filed there by a server rule) or deleted before it synced is
 // missed; ask the server (SEARCH HEADER In-Reply-To) if that matters.
 func (s *Store) replied(id string) (bool, error) {
-	rows, err := s.db.Query(ctx, `SELECT m.from_addr FROM messages m
+	rows, err := s.db.Query(ctx, `SELECT m.from_addr FROM messages m JOIN folders f ON f.id = m.folder_id
 WHERE m.thread_id IN (SELECT thread_id FROM thread_refs WHERE account_id IN (SELECT id FROM accounts) AND ref = '<' || ?1 || '>')
   AND m.from_addr != '' AND NOT m.auto AND EXISTS (SELECT 1 FROM json_each(m.refs) WHERE value = ?1)
-  AND lower(m.from_addr) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)`, id)
+  AND lower(m.from_addr) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)
+  AND f.special NOT IN ('sent', 'drafts') AND NOT `+mineCopy("m.message_id"), id)
 	if err != nil {
 		return false, err
 	}
@@ -128,12 +130,25 @@ WHERE m.thread_id IN (SELECT thread_id FROM thread_refs WHERE account_id IN (SEL
 }
 
 // answerStmts marks answered the reminders of the messages h replies to,
-// as replied would count it: not from me, nor from a machine.
-func answerStmts(h mail.Header) []sqlite.Statement {
+// as replied would count it: not from me, nor from a machine. fargs name
+// the folder h arrives in, as folderID's do.
+// shortcut: a copy of my mail from an alias that syncs before the one in
+// Sent (Gmail's All Mail, when opened) still counts; record which message
+// answered, to drop it once Sent has it, if that matters.
+func answerStmts(fargs []any, h mail.Header) []sqlite.Statement {
 	if len(h.Refs) == 0 || h.Auto || h.FromAddr == "" || mail.IsNoReply(h.FromAddr) {
 		return nil
 	}
 
-	return []sqlite.Statement{{SQL: `UPDATE reminders SET answered = 1 WHERE message_id IN (SELECT value FROM json_each(?))
-  AND lower(?) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)`, Args: []any{jsonList(h.Refs), h.FromAddr}}}
+	return []sqlite.Statement{{SQL: `UPDATE reminders SET answered = 1 WHERE message_id IN (SELECT value FROM json_each(?1))
+  AND lower(?2) NOT IN (SELECT lower(email) FROM accounts UNION SELECT lower(email) FROM identities)
+  AND (SELECT special FROM folders WHERE account_id = ?3 AND path = ?4) NOT IN ('sent', 'drafts') AND NOT ` + mineCopy("?5"),
+		Args: append(append([]any{jsonList(h.Refs), h.FromAddr}, fargs...), h.MessageID)}}
+}
+
+// mineCopy is the condition that the message of Message-ID id, an SQL
+// expression, has a copy in a folder of mine (Sent, Drafts).
+func mineCopy(id string) string {
+	return `EXISTS (SELECT 1 FROM messages c JOIN folders cf ON cf.id = c.folder_id
+  WHERE ` + id + ` != '' AND c.message_id = ` + id + ` AND cf.special IN ('sent', 'drafts'))`
 }

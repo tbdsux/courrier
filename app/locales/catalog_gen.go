@@ -816,14 +816,14 @@ func (msgs Messages) AuthorMe() string {
 	return Catalog.Format(msgs.locale, "authorMe", nil)
 }
 
-// BlockBody says "Its mail in your Inbox moves to Junk now, and new mail from it will too. You can unblock it later, or delete its rule…"
+// BlockBody says "Its mail to {account} in your Inbox moves to Junk now, and its new mail to that account will too. You can unblock it …"
 // in the language the app shows.
-func BlockBody() string { return In(i18n.Locale()).BlockBody() }
+func BlockBody(account string) string { return In(i18n.Locale()).BlockBody(account) }
 
-// BlockBody says "Its mail in your Inbox moves to Junk now, and new mail from it will too. You can unblock it later, or delete its rule…"
+// BlockBody says "Its mail to {account} in your Inbox moves to Junk now, and its new mail to that account will too. You can unblock it …"
 // in the language of msgs.
-func (msgs Messages) BlockBody() string {
-	return Catalog.Format(msgs.locale, "blockBody", nil)
+func (msgs Messages) BlockBody(account string) string {
+	return Catalog.Format(msgs.locale, "blockBody", map[string]any{"account": account})
 }
 
 // BlockConfirm says "Block"
@@ -1772,6 +1772,16 @@ func (msgs Messages) ErrFetchMessage(error string) string {
 	return Catalog.Format(msgs.locale, "errFetchMessage", map[string]any{"error": error})
 }
 
+// ErrFileName says "the system doesn't allow this file name"
+// in the language the app shows.
+func ErrFileName() string { return In(i18n.Locale()).ErrFileName() }
+
+// ErrFileName says "the system doesn't allow this file name"
+// in the language of msgs.
+func (msgs Messages) ErrFileName() string {
+	return Catalog.Format(msgs.locale, "errFileName", nil)
+}
+
 // ErrKeychain says "couldn't read the password from the keychain"
 // in the language the app shows.
 func ErrKeychain() string { return In(i18n.Locale()).ErrKeychain() }
@@ -1780,6 +1790,16 @@ func ErrKeychain() string { return In(i18n.Locale()).ErrKeychain() }
 // in the language of msgs.
 func (msgs Messages) ErrKeychain() string {
 	return Catalog.Format(msgs.locale, "errKeychain", nil)
+}
+
+// ErrMarkDownloaded says "can't mark it as downloaded: {error}"
+// in the language the app shows.
+func ErrMarkDownloaded(error string) string { return In(i18n.Locale()).ErrMarkDownloaded(error) }
+
+// ErrMarkDownloaded says "can't mark it as downloaded: {error}"
+// in the language of msgs.
+func (msgs Messages) ErrMarkDownloaded(error string) string {
+	return Catalog.Format(msgs.locale, "errMarkDownloaded", map[string]any{"error": error})
 }
 
 // ErrNotConnected says "not connected to the server"
@@ -3032,6 +3052,16 @@ func NoteRemind(time_ string) string { return In(i18n.Locale()).NoteRemind(time_
 // in the language of msgs.
 func (msgs Messages) NoteRemind(time_ string) string {
 	return Catalog.Format(msgs.locale, "noteRemind", map[string]any{"time": time_})
+}
+
+// NoteRemindWaiting says "Reminder due: waiting for mail to sync to check for a reply."
+// in the language the app shows.
+func NoteRemindWaiting() string { return In(i18n.Locale()).NoteRemindWaiting() }
+
+// NoteRemindWaiting says "Reminder due: waiting for mail to sync to check for a reply."
+// in the language of msgs.
+func (msgs Messages) NoteRemindWaiting() string {
+	return Catalog.Format(msgs.locale, "noteRemindWaiting", nil)
 }
 
 // NoteSMIMEBad says "Don't trust this message's S/MIME signature: {problem}."

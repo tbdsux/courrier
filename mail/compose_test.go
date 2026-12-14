@@ -111,6 +111,14 @@ func TestReply(t *testing.T) {
 		t.Errorf("forward %q %q", f.Subject, f.Text)
 	}
 
+	// The quote leaves out the images that tell the sender it was opened.
+	o.HTML = `<p>News</p><img src="https://x.us1.list-manage.com/track/open.php?u=1"><img src="https://cdn.example.com/logo.png" width="120">`
+	for _, d := range []mail.Draft{mail.Reply(o, mine, false), mail.Forward(o, nil)} {
+		if strings.Contains(d.HTML, "list-manage.com") || !strings.Contains(d.HTML, "logo.png") || !strings.Contains(d.HTML, "News") {
+			t.Errorf("quoted trackers %q", d.HTML)
+		}
+	}
+
 	if mail.Forward(mail.Original{Header: mail.Header{Subject: "Fwd: x"}}, nil).Subject != "Fwd: x" {
 		t.Error("Fwd: doubled")
 	}

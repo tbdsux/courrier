@@ -7,10 +7,13 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeServer answers each line the client sends with reply(line), after
-// sending greet. It serves connections until the test ends.
+// sending greet. It serves connections until the test ends, all at once
+// with the same reply: a fake that keeps state per connection uses
+// fakeConnServer.
 func fakeServer(t testing.TB, greet string, reply func(line string) string) int {
 	return fakeConnServer(t, greet, func() func(string) string { return reply })
 }
@@ -84,6 +87,7 @@ func imapServer(t *testing.T) int {
 			case strings.HasPrefix(l, "a2 LOGOUT"):
 				return "a2 OK bye"
 			}
+
 			return ""
 		}
 	})
@@ -107,6 +111,37 @@ func TestCheckIMAP(t *testing.T) {
 	if err := Check(context.Background(), e); !errors.Is(err, ErrTLS) {
 		t.Fatalf("TLS: %v", err)
 	}
+}
+
+// A check's late LOGOUT, coming during the next check's login, doesn't
+// break that login: imapServer keeps its state per connection.
+func TestIMAPServerLateLogout(t *testing.T) {
+	port := imapServer(t)
+	dial := func() func(line, want string) {
+		conn, err := net.DialTCP("tcp", nil, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		t.Cleanup(func() { conn.Close() })
+		conn.SetDeadline(time.Now().Add(5 * time.Second))
+		r := bufio.NewReader(conn)
+		r.ReadString('\n') // the greeting
+
+		return func(line, want string) {
+			t.Helper()
+			conn.Write([]byte(line + "\r\n"))
+			got, _ := r.ReadString('\n')
+			if got = strings.TrimRight(got, "\r\n"); got != want {
+				t.Fatalf("%s: got %q, want %q", line, got, want)
+			}
+		}
+	}
+	first, next := dial(), dial()
+	next("a1 LOGIN {4}", "+ go on")
+	first("a2 LOGOUT", "a2 OK bye")
+	next("jane {6}", "+ go on")
+	next("secret", "a1 OK logged in")
 }
 
 func TestCheckPOP3(t *testing.T) {

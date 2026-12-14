@@ -27,6 +27,7 @@ func TestRemindIfNoReply(t *testing.T) {
 	must(st.AddHeaders(acc, "Sent", []courrier.Header{{UID: 1, MessageID: "p@x", FromName: "Jane", FromAddr: "jane@example.com", To: "ann@example.com",
 		Subject: "Proposal", Date: time.Now().Add(-time.Hour), Flags: courrier.Flags{Seen: true}}}))
 	noted := func() bool { return tt.HasText("Cancel reminder") } // the note's button
+
 	// How often the menu and the reader offer a reminder.
 	offered := func() int {
 		n := 0
@@ -95,16 +96,17 @@ func TestRemindIfNoReply(t *testing.T) {
 	}
 
 	// Due, and no one has answered: only once the account has synced since,
-	// and while it can.
+	// and while it can; till then the note says it waits for that.
 	due := time.Now().Add(-time.Minute)
 	must(st.Remind(sent, due))
 
 	for _, s := range []*accountSync{nil, {status: courrier.Status{Updated: due.Add(-time.Hour)}}, {status: courrier.Status{Updated: time.Now(), Err: errors.New("offline")}}} {
 		a.syncers[acc] = s
 		a.followUps()
+		tt.Frame()
 
-		if _, ok := a.reminder(sent); !ok || len(*shown) != 0 {
-			t.Fatalf("ended on %+v: %+v", s, *shown)
+		if _, ok := a.reminder(sent); !ok || len(*shown) != 0 || !tt.HasText("Reminder due: waiting for mail to sync to check for a reply.") {
+			t.Fatalf("ended on %+v: %+v, texts %q", s, *shown, tt.Texts())
 		}
 	}
 
@@ -113,9 +115,18 @@ func TestRemindIfNoReply(t *testing.T) {
 	m, _, err := st.Message(sent.ID)
 	must(err)
 
-	if _, ok := a.reminder(sent); ok || !m.Flagged || len(*shown) != 1 ||
-		(*shown)[0].Title != "No reply yet: Proposal" || (*shown)[0].ID != fmt.Sprintf("msg:%d:%d", acc, sent.ID) {
+	if _, ok := a.reminder(sent); ok || !m.Flagged || len(*shown) != 1 || (*shown)[0].Title != "No reply yet: Proposal" ||
+		(*shown)[0].ID != fmt.Sprintf("msg:%d:%d", acc, sent.ID) || (*shown)[0].Group != "jane@example.com" {
 		t.Errorf("flagged %v, notified %+v", m.Flagged, *shown)
+	}
+
+	// Notifications off for the account: it still ends, without one.
+	*a.notifyOn(acc) = false
+	must(st.Remind(sent, due))
+	a.followUps()
+
+	if _, ok := a.reminder(sent); ok || len(*shown) != 1 {
+		t.Errorf("notifications off: pending %v, notified %+v", ok, *shown)
 	}
 }
 

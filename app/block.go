@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"courrier/app/locales"
-	courrier "courrier/mail"
 	"courrier/store"
 
 	"github.com/egoist/mygo/ui"
@@ -55,7 +54,7 @@ func (a *app) toggleBlock(m store.Message) {
 }
 
 // block sends the mail of m's sender to Junk from now on, with a rule, and
-// moves m and the sender's mail in its account's Inbox there now.
+// moves the sender's mail in its account's Inbox there now.
 func (a *app) block(m store.Message) {
 	was := store.Blockers(a.rules, m.AccountID, m.FromAddr) // for Undo
 	r, err := a.st.Block(m.AccountID, m.FromAddr, locales.ActionBlock(m.FromAddr))
@@ -66,36 +65,20 @@ func (a *app) block(m store.Message) {
 
 	a.reloadRules()
 
-	m.IDs = nil // the sender's message, not the others of its conversation
-	ms := []store.Message{m}
-	q := courrier.ParseQuery(r.Query)
-	for _, f := range a.folders {
-		if f.AccountID != m.AccountID || f.Special != "inbox" {
-			continue
-		}
-
-		in, err := a.st.Messages(f.ID, 10000)
-		if err != nil {
-			a.toast = locales.ToastMoveFailed(err.Error())
-			return
-		}
-
-		for _, x := range in {
-			if x.ID != m.ID && q.Matches(x.Header) {
-				ms = append(ms, x)
-			}
-		}
-	}
-
-	ms = slices.DeleteFunc(ms, func(x store.Message) bool { return x.Special == "junk" })
-	if len(ms) == 0 {
-		a.toast = locales.ToastBlocked(m.FromAddr)
+	ms, err := a.st.InboxFrom(m.AccountID, m.FromAddr)
+	if err != nil {
+		a.toast = locales.ToastMoveFailed(err.Error())
 		return
 	}
 
-	a.move(ms, 0, "junk", locales.ToastBlocked(m.FromAddr)) // as junk does
+	done := locales.ToastBlocked(m.FromAddr)
+	a.undo = nil
+	if a.move(ms, 0, "junk", done) != nil { // as junk does
+		return
+	}
 
-	if a.undo == nil {
+	if a.undo == nil { // nothing left the Inbox
+		a.toast = done
 		return
 	}
 
@@ -112,13 +95,22 @@ func (a *app) block(m store.Message) {
 	}
 }
 
-// unblock deletes rs, every rule that blocks addr.
+// unblock stops rs, every rule that blocks addr, blocking it: each loses
+// its junk and quiet actions, and is deleted when it has no other.
 func (a *app) unblock(rs []store.Rule, addr string) {
 	defer a.reloadRules()
 
 	for _, r := range rs {
-		if err := a.st.DeleteRule(r.ID); err != nil {
-			a.toast = locales.CommonDeleteFailed(err.Error())
+		r.Actions = slices.DeleteFunc(slices.Clone(r.Actions), func(x store.RuleAction) bool { return x.Op == "junk" || x.Op == "quiet" })
+		var err error
+		if len(r.Actions) == 0 {
+			err = a.st.DeleteRule(r.ID)
+		} else {
+			err = a.st.SaveRule(&r)
+		}
+
+		if err != nil {
+			a.toast = locales.ToastChangeFailed(err.Error())
 			return
 		}
 	}
@@ -128,7 +120,12 @@ func (a *app) unblock(rs []store.Rule, addr string) {
 
 // blockDialog asks before blocking a sender.
 func (a *app) blockDialog(c *ui.Context) {
-	if a.askBlock && ui.AlertDialog(c, &a.askBlock, locales.BlockTitle(a.blocking.FromAddr), locales.BlockBody(), locales.CommonCancel(), locales.BlockConfirm()) == 1 {
+	if !a.askBlock {
+		return
+	}
+
+	body := locales.BlockBody(a.accountOf(store.Folder{AccountID: a.blocking.AccountID})) // the rule is that account's alone
+	if ui.AlertDialog(c, &a.askBlock, locales.BlockTitle(a.blocking.FromAddr), body, locales.CommonCancel(), locales.BlockConfirm()) == 1 {
 		a.block(a.blocking)
 	}
 }

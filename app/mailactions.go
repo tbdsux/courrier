@@ -658,10 +658,15 @@ func (a *app) unmute(ms []store.Message) {
 	a.toast = locales.ToastUnmuted()
 }
 
-// isMuted tells whether the conversation of ms is muted.
+// isMuted tells whether the conversation of ms is muted, and says so when
+// it can't tell.
 func (a *app) isMuted(ms []store.Message) bool {
 	muted, err := a.st.Muted(idsOf(ms))
-	return err == nil && len(muted) > 0
+	if err != nil {
+		a.toast = locales.ErrReadCache(err.Error())
+	}
+
+	return len(muted) > 0
 }
 
 // muteLabel names toggleMute for ms.

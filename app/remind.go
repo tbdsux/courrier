@@ -122,12 +122,13 @@ func (a *app) followUps() {
 	}
 }
 
-// notifyNoReply says no one has answered m; its click opens m.
+// notifyNoReply says no one has answered m, unless its account's
+// notifications are off; its click opens m.
 func (a *app) notifyNoReply(m store.Message) {
-	if a.notify == nil {
+	if a.notify == nil || !*a.notifyOn(m.AccountID) {
 		return
 	}
 
-	a.notify(mygo.NotificationOptions{ID: fmt.Sprintf("msg:%d:%d", m.AccountID, m.ID), Silent: !a.set.Sound,
-		Title: locales.NotifyNoReply(subject(m.Subject)), Body: m.To})
+	a.notify(mygo.NotificationOptions{ID: fmt.Sprintf("msg:%d:%d", m.AccountID, m.ID), Group: a.accountOf(store.Folder{AccountID: m.AccountID}),
+		Silent: !a.set.Sound, Title: locales.NotifyNoReply(subject(m.Subject)), Body: m.To})
 }

@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS messages (
   UNIQUE (folder_id, uid)
 );
 CREATE INDEX IF NOT EXISTS messages_by_date ON messages(folder_id, date DESC);
+CREATE INDEX IF NOT EXISTS messages_by_message_id ON messages(message_id);
 CREATE TABLE IF NOT EXISTS attachments (
   id          INTEGER PRIMARY KEY,
   message_id  INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -207,7 +208,7 @@ func (s *Store) AddHeaders(account int64, path string, hs []mail.Header) error {
 		stmts = append(stmts, headerStmt([]any{account, path}, "?", []any{int64(h.UID)}, h), seenStmt([]any{account, path}, h))
 		stmts = append(stmts, threadStmts(account, "(SELECT id FROM messages WHERE folder_id = (SELECT id FROM folders WHERE account_id = ?1 AND path = ?6) AND uid = ?7)",
 			[]any{path, int64(h.UID)}, h)...)
-		stmts = append(stmts, answerStmts(h)...)
+		stmts = append(stmts, answerStmts([]any{account, path}, h)...)
 	}
 
 	_, err := s.db.Transaction(ctx, stmts)
@@ -331,7 +332,7 @@ func (s *Store) addStored(account int64, path string, h mail.Header, b mail.Body
 	stmts := append([]sqlite.Statement{ins}, threadStmts(account, newest, nil, h)...)
 	stmts = append(stmts, sqlite.Statement{SQL: "UPDATE messages SET body_text = ?, body_html = ?, meta = ?, raw = ? WHERE id = " + newest, Args: []any{b.Text, b.HTML, metaJSON(b.Meta), raw}})
 	stmts = append(stmts, attachStmts(newest, nil, b.Attachments)...)
-	stmts = append(stmts, answerStmts(h)...)
+	stmts = append(stmts, answerStmts(fargs, h)...)
 	_, err := s.db.Transaction(ctx, append(stmts, more...))
 	return err
 }

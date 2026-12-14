@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -452,7 +453,8 @@ func (a *app) openAttachment(m store.Message, at courrier.Attachment) {
 // hides the real extension, and never empty.
 func attachmentName(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) { // right-to-left overrides, zero-width spaces
+		// Right-to-left overrides and zero-width spaces, but not the joiners Persian and emoji need.
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || strings.ContainsRune("\u200b\u2060\u2061\u2062\u2063\u2064\ufeff", r) {
 			return -1
 		}
 		return r
@@ -463,8 +465,18 @@ func attachmentName(s string) string {
 		return "attachment"
 	}
 
+	if dev, _, _ := strings.Cut(s, "."); slices.Contains(windowsDevices, strings.ToUpper(strings.TrimRight(dev, " "))) {
+		s = "_" + s
+	}
+
 	return s
 }
+
+// windowsDevices are the names Windows keeps for devices, whatever the
+// extension: it writes no con.pdf.
+var windowsDevices = strings.Fields(`CON PRN AUX NUL CONIN$ CONOUT$
+	COM0 COM1 COM2 COM3 COM4 COM5 COM6 COM7 COM8 COM9 COM¹ COM² COM³
+	LPT0 LPT1 LPT2 LPT3 LPT4 LPT5 LPT6 LPT7 LPT8 LPT9 LPT¹ LPT² LPT³`)
 
 // opensSafely lists the types Open hands to the system: documents, images,
 // audio and video, whose usual apps run no code from the file. The rest,
@@ -491,8 +503,11 @@ func writeAttachment(dir, name string, data []byte) (string, error) {
 	sub := filepath.Join(dir, hex.EncodeToString(sum[:16])) // not by message: SQLite reuses a deleted one's ID
 	path := filepath.Join(sub, name)
 	if filepath.Dir(path) != sub || !filepath.IsLocal(name) { // a path, or a device name on Windows
-		return "", fmt.Errorf("unsafe file name %q", name)
+		return "", errors.New(locales.ErrFileName())
 	}
+
+	attMu.Lock()
+	defer attMu.Unlock()
 
 	if err := os.MkdirAll(sub, 0o700); err != nil {
 		return "", err
@@ -537,9 +552,16 @@ func writeAttachment(dir, name string, data []byte) (string, error) {
 	return path, nil
 }
 
+// attMu keeps the sweep from deleting a folder an attachment is written
+// to or opened from just then.
+var attMu sync.Mutex
+
 // sweepAttachments deletes what openAttachment wrote once a day passes
 // with no change to its folder or to a file in it.
 func sweepAttachments(dir string, now time.Time) {
+	attMu.Lock()
+	defer attMu.Unlock()
+
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		sub := filepath.Join(dir, e.Name())
@@ -570,7 +592,7 @@ func quarantine(path string) error {
 	}
 
 	if err != nil {
-		return fmt.Errorf("can't mark it as downloaded: %w", err)
+		return errors.New(locales.ErrMarkDownloaded(err.Error()))
 	}
 
 	return nil

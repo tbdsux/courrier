@@ -129,6 +129,13 @@ func TestBlock(t *testing.T) {
 		{UID: 3, FromAddr: "spam@x.com.au", Subject: "G'day", Date: time.Unix(1003, 0)},
 		{UID: 4, FromName: "spam@x.com", FromAddr: "pal@y.com", Subject: "Named so", Date: time.Unix(1004, 0)},
 	}))
+	must(t, s.AddHeaders(acc, "Spam", []mail.Header{{UID: 1, FromAddr: "spam@x.com", Subject: "Junked", Date: time.Unix(1000, 0)}}))
+
+	// What a block moves now: the sender's mail in the Inbox alone.
+	if got, err := s.InboxFrom(acc, "SPAM@x.com"); err != nil || len(got) != 1 || got[0].Subject != "Buy now" {
+		t.Errorf("in the Inbox from it: %+v %v", got, err)
+	}
+
 	ms, _ := s.Messages(folderNamed(t, s, "INBOX").ID, 10)
 
 	// A rule of a newer version, whose op this one doesn't know, does nothing.

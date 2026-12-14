@@ -143,6 +143,23 @@ func (s *Store) Block(account int64, addr, name string) (Rule, error) {
 	return r, s.SetRuleOrder(ids)
 }
 
+// InboxFrom returns account's mail from addr in its Inbox: what the rule
+// of BlockQuery(addr) matches there.
+func (s *Store) InboxFrom(account int64, addr string) ([]Message, error) {
+	rows, err := s.db.Query(ctx, "SELECT "+messageCols+` FROM messages m JOIN folders f ON f.id = m.folder_id
+WHERE f.account_id = ? AND f.special = 'inbox' AND m.from_addr = ? COLLATE NOCASE ORDER BY m.date, m.id`, account, addr)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]Message, len(rows.Values))
+	for i, r := range rows.Values {
+		out[i] = scanMessage(r)
+	}
+
+	return out, nil
+}
+
 func (s *Store) DeleteRule(id int64) error {
 	_, err := s.db.Execute(ctx, "DELETE FROM rules WHERE id = ?", id)
 	return err
