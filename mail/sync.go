@@ -32,7 +32,7 @@ type Status struct {
 	Err     error
 	SendErr error     // why the outbox last failed, nil when it didn't
 	Dropped string    // a change the server refused twice, given up; once
-	New     []NewMail // unread mail come to the Inbox since the last report
+	New     []NewMail // mail come to the Inbox since the last report, read or not
 }
 
 // NewMail is mail a sync added to a folder after its first sync.

@@ -332,12 +332,12 @@ func (a *app) accountOf(f store.Folder) string {
 }
 
 // newMail returns the mail a sync of account reported new, as cached:
-// unread and still there.
+// still there, read elsewhere or not. Only the unread is notified.
 func (a *app) newMail(account int64, news []courrier.NewMail) []store.Message {
 	var ms []store.Message
 	for _, n := range news {
 		for _, uid := range n.UIDs {
-			if m, ok, err := a.st.MessageByUID(account, n.Path, uid); err == nil && ok && !m.Seen {
+			if m, ok, err := a.st.MessageByUID(account, n.Path, uid); err == nil && ok {
 				ms = append(ms, m)
 			}
 		}
@@ -347,12 +347,25 @@ func (a *app) newMail(account int64, news []courrier.NewMail) []store.Message {
 }
 
 // sortNew archives the new replies of muted conversations, runs the rules
-// on the rest of new mail, and returns what is to notify.
+// on the rest of new mail, and returns what is to notify. A muted reply
+// meets no rule: muting is a choice about that conversation, which one
+// about many (flag the boss's mail) doesn't undo. New mail already read
+// may be mail moved back to the Inbox, which syncs as new, so only a block
+// sends it away again: what the user moved back stays.
 func (a *app) sortNew(ms []store.Message) []store.Message {
-	rest, muted, err := a.st.SortMuted(ms)
+	var unread, read []store.Message
+	for _, m := range ms {
+		if m.Seen {
+			read = append(read, m)
+		} else {
+			unread = append(unread, m)
+		}
+	}
+
+	rest, muted, err := a.st.SortMuted(unread)
 	if err != nil {
 		a.toast = locales.ToastMuteFailed(err.Error())
-		rest = ms
+		rest = unread
 	}
 
 	notify, matched := rest, 0
@@ -361,6 +374,16 @@ func (a *app) sortNew(ms []store.Message) []store.Message {
 			a.toast = locales.ToastRunRulesFailed(err.Error())
 			notify = rest
 		}
+	}
+
+	blocks := slices.DeleteFunc(slices.Clone(a.rules), func(r store.Rule) bool { return !slices.Contains(r.Actions, store.RuleAction{Op: "junk"}) })
+	if len(read) > 0 && len(blocks) > 0 {
+		_, n, err := a.st.ApplyRules(read, blocks)
+		if err != nil {
+			a.toast = locales.ToastRunRulesFailed(err.Error())
+		}
+
+		matched += n
 	}
 
 	if muted+matched > 0 {

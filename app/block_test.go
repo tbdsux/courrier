@@ -235,3 +235,58 @@ func TestBlockGoneMessage(t *testing.T) {
 		t.Errorf("rules %+v, texts %v", a.rules, tt.Texts())
 	}
 }
+
+// A blocked sender's mail read elsewhere first goes to Junk too; read mail
+// still isn't notified.
+func TestBlockedMailReadElsewhere(t *testing.T) {
+	a, _, st, acc := actionsApp(t)
+	shown := notified(a)
+	if _, err := st.Block(acc, "eve@example.com", "Block eve@example.com"); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadRules()
+
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{
+		{UID: 4, FromAddr: "eve@example.com", Subject: "Read on the phone", Flags: courrier.Flags{Seen: true}},
+		{UID: 5, FromAddr: "ann@example.com", Subject: "Read too", Flags: courrier.Flags{Seen: true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.notifyNew(acc, a.sortNew(a.newMail(acc, []courrier.NewMail{{Path: "INBOX", UIDs: []uint32{4, 5}}})))
+
+	if len(*shown) != 0 {
+		t.Errorf("notified %+v", *shown)
+	}
+
+	if _, ok, _ := st.MessageByUID(acc, "INBOX", 4); ok {
+		t.Error("the blocked sender's mail stays in the Inbox")
+	}
+
+	// Other rules leave read mail: it may be mail moved back to the Inbox.
+	if _, ok, _ := st.MessageByUID(acc, "INBOX", 5); !ok {
+		t.Error("read mail matched by no block left the Inbox")
+	}
+}
+
+// A read message moved back to the Inbox, which syncs as new, stays there
+// though a rule other than a block files such mail.
+func TestMovedBackStays(t *testing.T) {
+	a, _, st, acc := actionsApp(t)
+	if err := st.SaveRule(&store.Rule{AccountID: acc, Name: "Ann", Query: "from:ann@example.com", Actions: []store.RuleAction{{Op: "archive"}}, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadRules()
+
+	if err := st.AddHeaders(acc, "INBOX", []courrier.Header{{UID: 4, FromAddr: "ann@example.com", Subject: "Keep this", Flags: courrier.Flags{Seen: true}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.sortNew(a.newMail(acc, []courrier.NewMail{{Path: "INBOX", UIDs: []uint32{4}}}))
+
+	if _, ok, _ := st.MessageByUID(acc, "INBOX", 4); !ok {
+		t.Error("filed again by the rule")
+	}
+}
