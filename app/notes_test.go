@@ -581,6 +581,23 @@ func TestInviteOutdated(t *testing.T) {
 		t.Errorf("answers offered on %v, want the newest request's", got)
 	}
 
+	// A forward of it, the same version from another sender, doesn't take
+	// its answers; the organizer sending it again does.
+	r.thread = append(r.thread, store.Message{ID: 6, FromAddr: "bob@example.com"})
+	r.bodies[6] = inv("REQUEST", 1)
+
+	if got := answerable(); !slices.Equal(got, []int64{2, 6}) {
+		t.Errorf("answers offered on %v after a forward", got)
+	}
+
+	r.thread[len(r.thread)-1].FromAddr = "Ann@example.com"
+
+	if got := answerable(); !slices.Equal(got, []int64{6}) {
+		t.Errorf("answers offered on %v after the organizer's copy", got)
+	}
+
+	r.thread = r.thread[:len(r.thread)-1]
+
 	// A later message still being fetched may be a newer request.
 	r.thread = append(r.thread, store.Message{ID: 5})
 	r.pending = 1
