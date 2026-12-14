@@ -225,6 +225,21 @@ func (inv *Invite) Attendee(mine []string) string {
 	return ""
 }
 
+// OutdatedBy says whether o, of a message of inv's conversation that comes
+// after inv's when later is set, makes inv no longer one to answer: o is a
+// newer request of the same event, or a cancel of it or its whole series.
+func (inv *Invite) OutdatedBy(o *Invite, later bool) bool {
+	if o.UID != inv.UID || o.Method != "REQUEST" && o.Method != "CANCEL" {
+		return false
+	}
+
+	if o.RecurrenceID != inv.RecurrenceID && (o.Method != "CANCEL" || o.RecurrenceID != "") {
+		return false
+	}
+
+	return o.Sequence > inv.Sequence || later && o.Sequence == inv.Sequence
+}
+
 // InviteReply is my answer to inv (an iTIP REPLY, RFC 5546), from me, its
 // attendee (as Attendee gives it): partstat ACCEPTED, TENTATIVE or DECLINED.
 func InviteReply(inv Invite, me *netmail.Address, attendee, partstat string, now time.Time) Draft {
@@ -244,6 +259,7 @@ func InviteReply(inv Invite, me *netmail.Address, attendee, partstat string, now
 	lines = append(lines, "DTSTAMP:"+now.UTC().Format("20060102T150405Z"),
 		"ORGANIZER"+icsCN(inv.Organizer, inv.OrganizerAddr)+":mailto:"+inv.OrganizerAddr,
 		"ATTENDEE;PARTSTAT="+partstat+icsCN(me.Name, attendee)+":mailto:"+attendee)
+
 	if inv.Summary != "" {
 		lines = append(lines, "SUMMARY:"+icsEscape.Replace(inv.Summary))
 	}
@@ -289,7 +305,7 @@ func icsFold(line string) string {
 	var sb strings.Builder
 	for n := 75; len(line) > n; n = 74 { // a continuation starts with a space
 		i := n
-		for !utf8.RuneStart(line[i]) {
+		for i > n-3 && !utf8.RuneStart(line[i]) { // a character is 4 octets at most; invalid UTF-8 cuts anywhere
 			i--
 		}
 

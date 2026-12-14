@@ -69,7 +69,9 @@ the syncer sends it over SMTP when online, or at its `send_after` time for
 send later, then stores a copy in Sent unless the server does that itself.
 An answer to an invite (Accept, Maybe, Decline) is an iTIP reply (RFC 5546)
 to its organizer, queued in the outbox the same way; the answer sent is kept
-in `prefs`, by the event's UID and SEQUENCE, to show.
+in `prefs`, by the event's UID and SEQUENCE, to show. Only the newest
+request of an event in its conversation takes an answer, and none once a
+cancel of it is there.
 
 ## Rules and snooze
 

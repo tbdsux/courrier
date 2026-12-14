@@ -221,3 +221,49 @@ func TestDraftFromInviteReply(t *testing.T) {
 		t.Errorf("rebuilt (%v):\n%s", err, raw)
 	}
 }
+
+// An invite is outdated by a newer request or a cancel of its event, not
+// by a reply or by another occurrence's request.
+func TestInviteOutdatedBy(t *testing.T) {
+	inv := &Invite{Method: "REQUEST", UID: "u1", Sequence: 1}
+	for _, c := range []struct {
+		o     Invite
+		later bool
+		want  bool
+	}{
+		{Invite{Method: "REQUEST", UID: "u1", Sequence: 2}, false, true},
+		{Invite{Method: "REQUEST", UID: "u1", Sequence: 1}, true, true},
+		{Invite{Method: "REQUEST", UID: "u1", Sequence: 1}, false, false},
+		{Invite{Method: "REQUEST", UID: "u1", Sequence: 0}, true, false},
+		{Invite{Method: "CANCEL", UID: "u1", Sequence: 1}, true, true},
+		{Invite{Method: "REPLY", UID: "u1", Sequence: 1}, true, false},
+		{Invite{Method: "REQUEST", UID: "u2", Sequence: 2}, true, false},
+		{Invite{Method: "REQUEST", UID: "u1", Sequence: 2, RecurrenceID: "RECURRENCE-ID:20261110T140000Z"}, true, false},
+		{Invite{Method: "CANCEL", UID: "u1", Sequence: 2, RecurrenceID: "RECURRENCE-ID:20261110T140000Z"}, true, false},
+	} {
+		if got := inv.OutdatedBy(&c.o, c.later); got != c.want {
+			t.Errorf("outdated by %+v (later %v): %v", c.o, c.later, got)
+		}
+	}
+
+	occurrence := &Invite{Method: "REQUEST", UID: "u1", RecurrenceID: "RECURRENCE-ID:20261110T140000Z"}
+	if !occurrence.OutdatedBy(&Invite{Method: "CANCEL", UID: "u1"}, true) || occurrence.OutdatedBy(&Invite{Method: "REQUEST", UID: "u1", Sequence: 3}, true) {
+		t.Error("an occurrence outdated by its series' request, or not by its cancel")
+	}
+}
+
+// Invalid UTF-8 has no character to fold between, and still folds.
+func TestICSFoldInvalidUTF8(t *testing.T) {
+	line := "SUMMARY:" + strings.Repeat("\x80", 100)
+	done := make(chan string, 1)
+	go func() { done <- icsFold(line) }()
+
+	select {
+	case got := <-done:
+		if strings.ReplaceAll(got, "\r\n ", "") != line+"\r\n" {
+			t.Errorf("folded %q", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("icsFold never returned")
+	}
+}

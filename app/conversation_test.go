@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -176,5 +177,25 @@ func TestScopedHTMLDropsTrackers(t *testing.T) {
 	dark := `<style>@media (prefers-color-scheme: dark) { .dk { display: block !important } }</style><img class="dk" src="https://cdn.example.com/logo-white.png" style="display:none">`
 	if h := scopedHTML(dark, "m1"); !strings.Contains(h, "logo-white.png") {
 		t.Errorf("the dark mode logo dropped: %q", h)
+	}
+}
+
+// A page's answer link answers its message's invite, only with an answer
+// an invite takes.
+func TestPageLinkRSVP(t *testing.T) {
+	a, _, st, _ := actionsApp(t)
+	m := a.msgs[0]
+	inv := &courrier.Invite{Method: "REQUEST", UID: "u1", OrganizerAddr: "ann@example.com", Attendees: []string{"jane@example.com"}}
+	r := &reader{thread: []store.Message{m}, bodies: map[int64]courrier.Body{m.ID: {Meta: courrier.Meta{Invite: inv}}}, mine: a.myAddrs(), answers: map[string]string{},
+		mineIn: a.myAddrsIn()}
+	a.cur = r
+
+	for _, link := range []string{"courrier://rsvp/%d?answer=MAYBE", "courrier://rsvp/%d?answer=accepted", "courrier://rsvp/9%d?answer=ACCEPTED", "courrier://rsvp/%d?answer=ACCEPTED"} {
+		u, _ := url.Parse(fmt.Sprintf(link, m.ID))
+		a.pageLink(u)
+	}
+
+	if out, _ := st.AllOutbox(); len(out) != 1 || r.answers[rsvpPref(*inv, "jane@example.com")] != "ACCEPTED" {
+		t.Errorf("%d answers sent, kept %v", len(out), r.answers)
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +18,7 @@ import (
 	courrier "courrier/mail"
 	"courrier/store"
 
+	"github.com/egoist/mygo/plugins/sqlite"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -517,5 +519,72 @@ func TestAnswerInviteAccount(t *testing.T) {
 		if want := []string{"DECLINED", "TENTATIVE"}[i]; !strings.Contains(sb.String(), locales.InviteAnswered(want)) {
 			t.Errorf("account %d shows %s", m.AccountID, sb.String())
 		}
+	}
+}
+
+// Once queued, an answer is sent, though keeping it fails, and the
+// organizer, maybe a spammer, isn't made a contact.
+func TestAnswerInviteQueued(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.db")
+	a, _, st, _ := actionsAppAt(t, path)
+	db, err := sqlite.Open(context.Background(), path, sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer db.Close()
+
+	if _, err := db.Execute(context.Background(), "CREATE TRIGGER busy BEFORE INSERT ON prefs WHEN NEW.key LIKE 'rsvp:%' BEGIN SELECT RAISE(ABORT, 'database is locked'); END"); err != nil {
+		t.Fatal(err)
+	}
+
+	m := a.msgs[0]
+	inv := &courrier.Invite{Method: "REQUEST", Summary: "You won", UID: "u9", Organizer: "Support", OrganizerAddr: "x@evil.example", Attendees: []string{"jane@example.com"}}
+	r := &reader{thread: []store.Message{m}, bodies: map[int64]courrier.Body{m.ID: {Meta: courrier.Meta{Invite: inv}}}, mine: a.myAddrs(), answers: map[string]string{}, mineIn: a.myAddrsIn()}
+	a.answerInvite(r, m, "DECLINED")
+
+	out, _ := st.AllOutbox()
+	if len(out) != 1 || a.toast != "" || r.answers[rsvpPref(*inv, "jane@example.com")] != "DECLINED" {
+		t.Errorf("%d queued, toast %q, answers %v", len(out), a.toast, r.answers)
+	}
+
+	if contacts, _ := st.Contacts(100); slices.ContainsFunc(contacts, func(c string) bool { return strings.Contains(c, "evil") }) {
+		t.Errorf("contacts %v", contacts)
+	}
+}
+
+// Only the newest request of an event in the conversation takes an answer,
+// and none once it is cancelled. My own answer outdates nothing.
+func TestInviteOutdated(t *testing.T) {
+	inv := func(method string, seq int) courrier.Body {
+		return courrier.Body{Meta: courrier.Meta{Invite: &courrier.Invite{Method: method, UID: "u1", Sequence: seq, OrganizerAddr: "ann@example.com",
+			Attendees: []string{"jane@example.com"}}}}
+	}
+
+	r := &reader{thread: []store.Message{{ID: 1}, {ID: 2}, {ID: 3}}, bodies: map[int64]courrier.Body{1: inv("REQUEST", 0), 2: inv("REQUEST", 1), 3: inv("REPLY", 1)},
+		mine: []string{"jane@example.com"}, answers: map[string]string{}}
+	answerable := func() []int64 {
+		var ids []int64
+		for _, m := range r.thread {
+			var sb strings.Builder
+			r.pageNotes(&sb, m, r.bodies[m.ID])
+
+			if strings.Contains(sb.String(), "courrier://rsvp/") {
+				ids = append(ids, m.ID)
+			}
+		}
+
+		return ids
+	}
+
+	if got := answerable(); !slices.Equal(got, []int64{2}) {
+		t.Errorf("answers offered on %v, want the newest request's", got)
+	}
+
+	r.thread = append(r.thread, store.Message{ID: 4})
+	r.bodies[4] = inv("CANCEL", 1)
+
+	if got := answerable(); len(got) != 0 {
+		t.Errorf("answers offered on %v once cancelled", got)
 	}
 }
