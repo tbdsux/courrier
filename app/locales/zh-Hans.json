@@ -77,7 +77,7 @@
   "actionUnmute": "取消静音",
   "actionWithKey": "{action} ({key})",
   "authorMe": "我",
-  "blockBody": "来自此地址、在收件箱中的邮件会立即移到垃圾邮件，以后收到的也一样。你可以稍后取消屏蔽，或在“设置 → 规则”中删除它的规则。",
+  "blockBody": "来自此地址、在 {account} 收件箱中的邮件会立即移到垃圾邮件，以后发到该账户的也一样。你可以稍后取消屏蔽，或在“设置 → 规则”中删除它的规则。",
   "blockConfirm": "屏蔽",
   "blockTitle": "要屏蔽 {address} 吗？",
   "checkBothOK": "已连接到两台服务器。",

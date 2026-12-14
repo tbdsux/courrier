@@ -77,7 +77,7 @@
   "actionUnmute": "Dejar de silenciar",
   "actionWithKey": "{action} ({key})",
   "authorMe": "yo",
-  "blockBody": "Su correo de la Bandeja de entrada pasa ahora a Correo no deseado, y el nuevo también. Puedes desbloquearla más tarde o eliminar su regla en Ajustes → Reglas.",
+  "blockBody": "Su correo para {account} de la Bandeja de entrada pasa ahora a Correo no deseado, y el nuevo para esa cuenta también. Puedes desbloquearla más tarde o eliminar su regla en Ajustes → Reglas.",
   "blockConfirm": "Bloquear",
   "blockTitle": "¿Bloquear {address}?",
   "checkBothOK": "Conectado a ambos servidores.",

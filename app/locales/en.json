@@ -77,7 +77,7 @@
   "actionUnmute": "Unmute",
   "actionWithKey": "{action} ({key})",
   "authorMe": "me",
-  "blockBody": "Its mail in your Inbox moves to Junk now, and new mail from it will too. You can unblock it later, or delete its rule in Settings → Rules.",
+  "blockBody": "Its mail to {account} in your Inbox moves to Junk now, and its new mail to that account will too. You can unblock it later, or delete its rule in Settings → Rules.",
   "blockConfirm": "Block",
   "blockTitle": "Block {address}?",
   "checkBothOK": "Connected to both servers.",

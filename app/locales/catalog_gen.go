@@ -816,14 +816,14 @@ func (msgs Messages) AuthorMe() string {
 	return Catalog.Format(msgs.locale, "authorMe", nil)
 }
 
-// BlockBody says "Its mail in your Inbox moves to Junk now, and new mail from it will too. You can unblock it later, or delete its rule…"
+// BlockBody says "Its mail to {account} in your Inbox moves to Junk now, and its new mail to that account will too. You can unblock it …"
 // in the language the app shows.
-func BlockBody() string { return In(i18n.Locale()).BlockBody() }
+func BlockBody(account string) string { return In(i18n.Locale()).BlockBody(account) }
 
-// BlockBody says "Its mail in your Inbox moves to Junk now, and new mail from it will too. You can unblock it later, or delete its rule…"
+// BlockBody says "Its mail to {account} in your Inbox moves to Junk now, and its new mail to that account will too. You can unblock it …"
 // in the language of msgs.
-func (msgs Messages) BlockBody() string {
-	return Catalog.Format(msgs.locale, "blockBody", nil)
+func (msgs Messages) BlockBody(account string) string {
+	return Catalog.Format(msgs.locale, "blockBody", map[string]any{"account": account})
 }
 
 // BlockConfirm says "Block"
