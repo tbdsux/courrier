@@ -27,6 +27,13 @@ func SyncOnce(e Endpoint, cache Cache, account int64, path string) error {
 	return err
 }
 
+// StopWait stops s and waits for its goroutines to end, so that a test
+// can change what they read once they are gone.
+func (s *Syncer) StopWait() {
+	s.Stop()
+	s.wg.Wait()
+}
+
 // Updated is when s last synced, zero before its first sync.
 func (s *Syncer) Updated() time.Time {
 	s.mu.Lock()

@@ -146,7 +146,7 @@ func syncer(t *testing.T, st *store.Store, acc int64, e mail.Endpoint) (*mail.Sy
 	ch := make(chan mail.Status, 100)
 	s := &mail.Syncer{Account: acc, Endpoint: e, Keep: true, Cache: st, OnChange: func(s mail.Status) { ch <- s }}
 	s.Start()
-	t.Cleanup(s.Stop)
+	t.Cleanup(s.StopWait)
 
 	return s, ch
 }
