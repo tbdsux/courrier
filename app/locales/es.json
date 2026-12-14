@@ -353,6 +353,7 @@
   "noteNoReply": "Este remitente no acepta respuestas: escríbele de otra forma.",
   "notePGPSigned": "Firmado con PGP. Courrier aún no puede comprobar firmas PGP.",
   "noteRemind": "Si nadie responde antes de {time}, te lo recordaremos.",
+  "noteRemindWaiting": "Es hora del recordatorio: esperando a que se sincronice el correo para comprobar si hay respuesta.",
   "noteSMIMEBad": "No confíes en la firma S/MIME de este mensaje: {problem}.",
   "noteSMIMEGood": "Firmado por {signer} (S/MIME). La firma es válida.",
   "noteTrackers": "{count, plural, one {Se bloqueó # rastreador que avisa al remitente cuando abres este mensaje.} many {Se bloquearon # rastreadores que avisan al remitente cuando abres este mensaje.} other {Se bloquearon # rastreadores que avisan al remitente cuando abres este mensaje.}}",

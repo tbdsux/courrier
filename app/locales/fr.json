@@ -353,6 +353,7 @@
   "noteNoReply": "Cet expéditeur n’accepte pas de réponses : écrivez-lui autrement.",
   "notePGPSigned": "Signé avec PGP. Courrier ne sait pas encore vérifier les signatures PGP.",
   "noteRemind": "Si personne ne répond d’ici {time}, vous recevrez un rappel.",
+  "noteRemindWaiting": "C’est l’heure du rappel : en attente de la synchronisation du courrier pour vérifier s’il y a une réponse.",
   "noteSMIMEBad": "Ne vous fiez pas à la signature S/MIME de ce message : {problem}.",
   "noteSMIMEGood": "Signé par {signer} (S/MIME). La signature est valide.",
   "noteTrackers": "{count, plural, one {# traceur bloqué, qui prévient l’expéditeur quand vous ouvrez ce message.} many {# traceurs bloqués, qui préviennent l’expéditeur quand vous ouvrez ce message.} other {# traceurs bloqués, qui préviennent l’expéditeur quand vous ouvrez ce message.}}",

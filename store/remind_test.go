@@ -1,6 +1,8 @@
 package store
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,5 +150,51 @@ func TestFollowUpReplyArchived(t *testing.T) {
 
 	if _, nudge, err := s.FollowUp(rs[0]); err != nil || nudge {
 		t.Errorf("answered, then archived: nudged %v, %v", nudge, err)
+	}
+}
+
+// My nudge sent from an alias courrier doesn't know isn't an answer: it
+// sits in Sent, with a copy elsewhere (Gmail's All Mail), or in Drafts;
+// whether it was cached before the reminder was set or arrives after.
+func TestFollowUpMineFromAlias(t *testing.T) {
+	for _, after := range []bool{false, true} {
+		s, _ := open(t)
+		acc := account(t, s)
+		must(t, s.SetFolders(acc, []mail.Folder{{Path: "Sent", Special: "sent", UIDValidity: 1}, {Path: "Drafts", Special: "drafts", UIDValidity: 1},
+			{Path: "All Mail", Special: "all", UIDValidity: 1}}))
+		must(t, s.AddHeaders(acc, "Sent", []mail.Header{{UID: 1, MessageID: "s@x", FromAddr: "a@example.com", Subject: "Plan", Date: time.Unix(1000, 0)}}))
+		sent, err := s.Messages(folderNamed(t, s, "Sent").ID, 10)
+		must(t, err)
+
+		r := Reminder{AccountID: acc, MessageID: "s@x", Due: time.Now().Add(-time.Minute)}
+		if after {
+			must(t, s.Remind(sent[0], r.Due))
+		}
+
+		nudge := mail.Header{UID: 2, MessageID: "n@x", FromAddr: "a+work@example.com", Subject: "Re: Plan", Date: time.Unix(2000, 0), Refs: []string{"s@x"}}
+		must(t, s.AddHeaders(acc, "Sent", []mail.Header{nudge}))
+		nudge.UID = 1
+		must(t, s.AddHeaders(acc, "All Mail", []mail.Header{nudge}))
+		must(t, s.AddHeaders(acc, "Drafts", []mail.Header{{UID: 1, MessageID: "d@x", FromAddr: "a+work@example.com", Subject: "Re: Plan", Date: time.Unix(3000, 0), Refs: []string{"s@x"}}}))
+
+		if !after {
+			must(t, s.Remind(sent[0], r.Due))
+		}
+
+		if _, nudged, err := s.FollowUp(r); err != nil || !nudged {
+			t.Errorf("reminder set after %v: nudged %v, %v", after, nudged, err)
+		}
+	}
+}
+
+// A message is found by its Message-ID without reading every message, as
+// reminders and snoozes coming due do.
+func TestMessageIDIndexed(t *testing.T) {
+	s, _ := open(t)
+	rows, err := s.db.Query(ctx, "EXPLAIN QUERY PLAN SELECT m.id FROM messages m JOIN folders f ON f.id = m.folder_id WHERE f.account_id = ? AND m.message_id = ?", 1, "s@x")
+	must(t, err)
+
+	if plan := fmt.Sprint(rows.Values); !strings.Contains(plan, "messages_by_message_id") {
+		t.Errorf("plan %s", plan)
 	}
 }

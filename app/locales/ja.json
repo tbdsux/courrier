@@ -298,6 +298,7 @@
   "noteNoReply": "この差出人は返信を受け付けていません。ほかの方法で連絡してください。",
   "notePGPSigned": "PGPで署名されています。CourrierはまだPGP署名を検証できません。",
   "noteRemind": "{time}までに返信がなければリマインドします。",
+  "noteRemindWaiting": "リマインドの時刻です。返信を確認するため、メールの同期を待っています。",
   "noteSMIMEBad": "このメッセージのS/MIME署名は信頼しないでください: {problem}。",
   "noteSMIMEGood": "{signer}による署名（S/MIME）。署名は有効です。",
   "noteTrackers": "{count, plural, other {開封を差出人に知らせるトラッカーを#件ブロックしました。}}",

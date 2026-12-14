@@ -94,11 +94,13 @@ A reminder ("Remind me if no reply") keeps a sent message's Message-ID,
 subject and due time locally. Once it's due, and the account has synced
 since then and isn't failing to, every account's cache is checked for a
 message that names it in its References or In-Reply-To (sharing the
-subject isn't enough), from an address that isn't one of yours and not
-sent by a machine (an out-of-office reply, a bounce). If there is none, a
-notification says so, and the message, if still cached, is flagged with
-the usual queued action. Only the cache is checked: a reply in a folder
-courrier hasn't synced is missed.
+subject isn't enough), from an address that isn't one of yours, not in
+your Sent or Drafts (as mail you sent from an alias is), and not sent by a
+machine (an out-of-office reply, a bounce). If there is none, a
+notification says so, unless the account's notifications are off, and the
+message, if still cached, is flagged with the usual queued action. Only
+the cache is checked: a reply in a folder courrier hasn't synced is
+missed.
 
 ## Storage and secrets
 

@@ -3034,6 +3034,16 @@ func (msgs Messages) NoteRemind(time_ string) string {
 	return Catalog.Format(msgs.locale, "noteRemind", map[string]any{"time": time_})
 }
 
+// NoteRemindWaiting says "Reminder due: waiting for mail to sync to check for a reply."
+// in the language the app shows.
+func NoteRemindWaiting() string { return In(i18n.Locale()).NoteRemindWaiting() }
+
+// NoteRemindWaiting says "Reminder due: waiting for mail to sync to check for a reply."
+// in the language of msgs.
+func (msgs Messages) NoteRemindWaiting() string {
+	return Catalog.Format(msgs.locale, "noteRemindWaiting", nil)
+}
+
 // NoteSMIMEBad says "Don't trust this message's S/MIME signature: {problem}."
 // in the language the app shows.
 func NoteSMIMEBad(problem string) string { return In(i18n.Locale()).NoteSMIMEBad(problem) }

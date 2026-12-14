@@ -298,6 +298,7 @@
   "noteNoReply": "This sender doesn't take replies: write to them another way.",
   "notePGPSigned": "Signed with PGP. Courrier can't check PGP signatures yet.",
   "noteRemind": "If no one replies by {time}, you'll be reminded.",
+  "noteRemindWaiting": "Reminder due: waiting for mail to sync to check for a reply.",
   "noteSMIMEBad": "Don't trust this message's S/MIME signature: {problem}.",
   "noteSMIMEGood": "Signed by {signer} (S/MIME). The signature checks out.",
   "noteTrackers": "{count, plural, one {Blocked # tracker that tells the sender when you open this.} other {Blocked # trackers that tell the sender when you open this.}}",
