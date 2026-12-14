@@ -593,6 +593,7 @@
   "toastNoReplies": "Can't reply: the sender doesn't take replies.",
   "toastNoReplyAddress": "Can't reply: the message has no address to reply to.",
   "toastNotJunk": "Moved to Inbox",
+  "toastNotJunkUnblocked": "{count, plural, one {Moved to Inbox and unblocked the sender} other {Moved to Inbox and unblocked # senders}}",
   "toastOfflineAttachments": "Offline: the attachments aren't forwarded.",
   "toastOpenAttachmentFailed": "Couldn't open {name}: {error}",
   "toastOpenDraftFailed": "Couldn't open the draft: {error}",

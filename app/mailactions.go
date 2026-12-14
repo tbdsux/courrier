@@ -418,11 +418,55 @@ func (a *app) junk(ms []store.Message) {
 	}
 
 	if len(out) == 0 {
-		a.move(ms, 0, "inbox", locales.ToastNotJunk())
+		a.notJunk(ms)
 		return
 	}
 
 	a.move(out, 0, "junk", locales.ToastMovedToJunk())
+}
+
+// notJunk moves ms, all in Junk, to the Inbox and unblocks their senders:
+// mail moved back syncs as new, and a block would send it back to Junk.
+// Its Undo blocks them again.
+func (a *app) notJunk(ms []store.Message) {
+	var senders []store.Message // one message of each sender to unblock
+	for _, m := range ms {
+		if len(a.blockers(m)) > 0 && !slices.ContainsFunc(senders, func(s store.Message) bool {
+			return s.AccountID == m.AccountID && strings.EqualFold(s.FromAddr, m.FromAddr)
+		}) {
+			senders = append(senders, m)
+		}
+	}
+
+	done := locales.ToastNotJunk()
+	if len(senders) > 0 {
+		done = locales.ToastNotJunkUnblocked(len(senders))
+	}
+
+	a.undo = nil
+	if a.move(ms, 0, "inbox", done) != nil || a.undo == nil || len(senders) == 0 {
+		return
+	}
+
+	for _, m := range senders {
+		if err := a.dropBlocks(a.blockers(m), m.FromAddr); err != nil {
+			a.toast = locales.ToastChangeFailed(err.Error())
+			break
+		}
+	}
+
+	// shortcut: Undo blocks in the sender's account, as Block does, though a rule for every account blocked it; restore that rule if it matters.
+	a.undo.also = func() error {
+		defer a.reloadRules()
+
+		var errs error
+		for _, m := range senders {
+			_, err := a.st.Block(m.AccountID, m.FromAddr, locales.ActionBlock(m.FromAddr))
+			errs = errors.Join(errs, err)
+		}
+
+		return errs
+	}
 }
 
 // junkLabel names junk for ms: "Not junk" when all of them are in Junk.

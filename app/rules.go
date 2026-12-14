@@ -374,9 +374,16 @@ func (a *app) sortNew(ms []store.Message) []store.Message {
 		}
 	}
 
-	blocks := slices.DeleteFunc(slices.Clone(a.rules), func(r store.Rule) bool { return !slices.Contains(r.Actions, store.RuleAction{Op: "junk"}) })
-	if len(read) > 0 && len(blocks) > 0 {
-		_, n, err := a.st.ApplyRules(read, blocks)
+	var blocked []store.Message
+	var blocks []store.Rule
+	for _, m := range read {
+		if rs := a.blockers(m); len(rs) > 0 {
+			blocked, blocks = append(blocked, m), append(blocks, rs[0])
+		}
+	}
+
+	if len(blocked) > 0 {
+		_, n, err := a.st.ApplyRules(blocked, blocks)
 		if err != nil {
 			a.toast = locales.ToastRunRulesFailed(err.Error())
 		}

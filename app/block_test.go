@@ -271,11 +271,13 @@ func TestBlockedMailReadElsewhere(t *testing.T) {
 }
 
 // A read message moved back to the Inbox, which syncs as new, stays there
-// though a rule other than a block files such mail.
+// though a rule other than a block files such mail, even to Junk.
 func TestMovedBackStays(t *testing.T) {
 	a, _, st, acc := actionsApp(t)
-	if err := st.SaveRule(&store.Rule{AccountID: acc, Name: "Ann", Query: "from:ann@example.com", Actions: []store.RuleAction{{Op: "archive"}}, Enabled: true}); err != nil {
-		t.Fatal(err)
+	for _, op := range []string{"junk", "archive"} {
+		if err := st.SaveRule(&store.Rule{AccountID: acc, Name: "Ann", Query: "from:ann@example.com", Actions: []store.RuleAction{{Op: op}}, Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	a.reloadRules()
@@ -288,5 +290,46 @@ func TestMovedBackStays(t *testing.T) {
 
 	if _, ok, _ := st.MessageByUID(acc, "INBOX", 4); !ok {
 		t.Error("filed again by the rule")
+	}
+}
+
+// "Not junk" on a blocked sender's mail unblocks it, or the block would send
+// the mail, which syncs as new, back to Junk. Its Undo blocks again.
+func TestNotJunkUnblocks(t *testing.T) {
+	a, tt, st, acc := actionsApp(t)
+	if err := st.UpdateFolder(acc, courrier.Folder{Path: "Spam", Special: "junk", UIDValidity: 1}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.AddHeaders(acc, "Spam", []courrier.Header{{UID: 1, FromAddr: "eve@example.com", Subject: "Real mail", Date: time.Now()}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := st.Block(acc, "eve@example.com", "Block eve@example.com"); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadRules()
+
+	spam, err := st.MessagesByUID(acc, "Spam", []uint32{1})
+	if err != nil || len(spam) != 1 {
+		t.Fatal(spam, err)
+	}
+
+	a.junk(spam)
+	tt.Frame()
+
+	if len(a.blockers(spam[0])) > 0 || !tt.HasText("Moved to Inbox and unblocked the sender") {
+		t.Fatalf("still blocked: %+v %v", a.rules, tt.Texts())
+	}
+
+	if err := tt.Click("Undo"); err != nil {
+		t.Fatal(err)
+	}
+
+	tt.Frame()
+
+	if len(a.blockers(spam[0])) == 0 {
+		t.Error("Undo left the sender unblocked")
 	}
 }

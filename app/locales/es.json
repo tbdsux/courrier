@@ -648,6 +648,7 @@
   "toastNoReplies": "No se puede responder: el remitente no acepta respuestas.",
   "toastNoReplyAddress": "No se puede responder: el mensaje no tiene dirección de respuesta.",
   "toastNotJunk": "Movido a la bandeja de entrada",
+  "toastNotJunkUnblocked": "{count, plural, one {Movido a la bandeja de entrada y remitente desbloqueado} many {Movido a la bandeja de entrada y # remitentes desbloqueados} other {Movido a la bandeja de entrada y # remitentes desbloqueados}}",
   "toastOfflineAttachments": "Sin conexión: los adjuntos no se reenvían.",
   "toastOpenAttachmentFailed": "No se pudo abrir {name}: {error}",
   "toastOpenDraftFailed": "No se pudo abrir el borrador: {error}",

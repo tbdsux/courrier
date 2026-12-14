@@ -6016,6 +6016,16 @@ func (msgs Messages) ToastNotJunk() string {
 	return Catalog.Format(msgs.locale, "toastNotJunk", nil)
 }
 
+// ToastNotJunkUnblocked says "{count, plural, one {Moved to Inbox and unblocked the sender} other {Moved to Inbox and unblocked # senders}}"
+// in the language the app shows.
+func ToastNotJunkUnblocked(count int) string { return In(i18n.Locale()).ToastNotJunkUnblocked(count) }
+
+// ToastNotJunkUnblocked says "{count, plural, one {Moved to Inbox and unblocked the sender} other {Moved to Inbox and unblocked # senders}}"
+// in the language of msgs.
+func (msgs Messages) ToastNotJunkUnblocked(count int) string {
+	return Catalog.Format(msgs.locale, "toastNotJunkUnblocked", map[string]any{"count": count})
+}
+
 // ToastOfflineAttachments says "Offline: the attachments aren't forwarded."
 // in the language the app shows.
 func ToastOfflineAttachments() string { return In(i18n.Locale()).ToastOfflineAttachments() }

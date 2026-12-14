@@ -648,6 +648,7 @@
   "toastNoReplies": "답장할 수 없음: 보낸 사람이 답장을 받지 않습니다.",
   "toastNoReplyAddress": "답장할 수 없음: 메시지에 답장할 주소가 없습니다.",
   "toastNotJunk": "받은 편지함으로 이동했습니다",
+  "toastNotJunkUnblocked": "{count, plural, other {받은 편지함으로 이동하고 보낸 사람 #명의 차단을 해제했습니다}}",
   "toastOfflineAttachments": "오프라인: 첨부 파일은 전달되지 않습니다.",
   "toastOpenAttachmentFailed": "{name}을(를) 열 수 없음: {error}",
   "toastOpenDraftFailed": "임시 저장 메시지를 열 수 없음: {error}",
