@@ -125,7 +125,7 @@ func TestBadgeAndMenuBar(t *testing.T) {
 	}
 
 	a.sel = "general"
-	tt.SetSize(1100, 1400) // the whole General page, without scrolling
+	tt.SetSize(1100, 1600) // the whole General page, without scrolling
 	tt.Frame()
 
 	for _, s := range []string{"Notifications", "jane@example.com", "Play a sound", "Badge", "Show in menu bar"} {

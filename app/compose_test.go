@@ -303,3 +303,41 @@ func TestSendAsksForFile(t *testing.T) {
 		t.Fatalf("with a file: ask %v, errs %v, outbox %d", cm.askFile, cm.errs, len(a.outbox))
 	}
 }
+
+func TestUndoSendSetting(t *testing.T) {
+	a, tt, st, _ := actionsApp(t)
+	a.sel = "general"
+	tt.SetSize(1100, 1600) // the field is below the fold
+	tt.Frame()
+	click(t, tt, 0, "5 seconds")
+	click(t, tt, 0, "20 seconds")
+
+	if a.set.UndoSend != 20 || !strings.Contains(st.Pref("ui.settings"), `"UndoSend":20`) {
+		t.Fatalf("not saved: %d, %s", a.set.UndoSend, st.Pref("ui.settings"))
+	}
+
+	var windows []*compose
+	a.openWindow = func(cm *compose) { windows = append(windows, cm) }
+	a.newMessage()
+	cm := windows[0]
+	cm.to, cm.d.Subject = []string{"pal@example.com"}, "Hi"
+	cm.doc.SetText(richtext.NewText("Hello"))
+	start := time.Now()
+	cm.sendAt(time.Time{})
+
+	if len(a.outbox) != 1 || a.undoID == 0 {
+		t.Fatalf("outbox %+v, undo %d", a.outbox, a.undoID)
+	}
+
+	if wait := a.outbox[0].SendAfter.Sub(start); wait < 19*time.Second || wait > 21*time.Second {
+		t.Errorf("waits %v, want 20s", wait)
+	}
+
+	// The outbox shows it as sending, not as scheduled for later.
+	a.sel = "u:outbox"
+	tt.Frame()
+
+	if tt.HasText("Send now") {
+		t.Errorf("shown as scheduled")
+	}
+}

@@ -187,7 +187,8 @@ func (a *app) view(c *ui.Context) {
 
 	if id := a.undoID; id != 0 {
 		a.undoID = 0
-		c.ToastAction(locales.ToastSending(), locales.CommonUndo(), func() { a.takeBack(id) })
+		// It lasts as long as Undo can take the message back.
+		c.AddToast(ui.Toast{ID: locales.ToastSending(), Title: locales.ToastSending(), Timeout: a.undoWindow(), Action: locales.CommonUndo(), OnAction: func() { a.takeBack(id) }})
 	}
 
 	a.undoToast(c)

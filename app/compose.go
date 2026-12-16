@@ -21,10 +21,8 @@ import (
 	"github.com/egoist/mygo/ui/richtext"
 )
 
-// The waits of compose: the undo window of Send, and how long after the
-// last edit a draft is saved here and on the server.
+// How long after the last edit a draft is saved here and on the server.
 var (
-	undoWindow = 5 * time.Second
 	localSave  = 2 * time.Second
 	serverSave = 30 * time.Second
 )
@@ -655,7 +653,7 @@ func (a *app) send(cm *compose) error {
 		return err
 	}
 
-	after := time.Now().Add(undoWindow)
+	after := time.Now().Add(a.undoWindow())
 	if !cm.at.IsZero() {
 		after = cm.at
 	}
@@ -1292,7 +1290,7 @@ func (a *app) outboxView(c *ui.Context) {
 		now := time.Now()
 		for _, o := range a.outbox {
 			subj, to := outgoingSummary(o.Raw)
-			scheduled := !o.Sent && o.LastError == "" && o.SendAfter.Sub(now) > undoWindow
+			scheduled := !o.Sent && o.LastError == "" && o.SendAfter.Sub(now) > a.undoWindow()
 			ui.Row(c.Key(o.ID)).Gap(12).AlignItems(ui.Center).Padding(12, 14).Radius(12).Background(a.pal.card).Border(1, t.Border).Children(func() {
 				ui.Column(c).Grow(1).Gap(3).Children(func() {
 					ui.Text(c, subject(subj)).FontWeight(500).SingleLine()

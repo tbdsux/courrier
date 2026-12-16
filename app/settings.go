@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"runtime"
 	"slices"
+	"time"
 
 	"courrier/app/locales"
 
@@ -31,6 +32,7 @@ type settings struct {
 	KeepBodies        int     // days the bodies of IMAP mail stay cached; 0 keeps every one
 	GroupGap          float64 // DIPs above each account in a sidebar group
 	Zoom              float64 // the message's text, 1 its size; 0 reads as 1
+	UndoSend          int     // seconds Send waits, with an Undo, before a message goes; 0 reads as the first of undoChoices
 }
 
 // system is what Settings shows of courrier's place in the system, read
@@ -58,6 +60,14 @@ func defaultSettings() settings {
 var zooms = []float64{0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2}
 
 func (a *app) zoom() float64 { return cmp.Or(a.set.Zoom, 1) }
+
+// undoChoices are the seconds Send can wait for its Undo.
+var undoChoices = []int{5, 10, 20, 30}
+
+// undoWindow is how long Send waits, with an Undo, before a message goes.
+func (a *app) undoWindow() time.Duration {
+	return time.Duration(cmp.Or(a.set.UndoSend, undoChoices[0])) * time.Second
+}
 
 // zoomBy zooms the reading pane a step in (+1) or out (-1), or back to
 // its size (0).
@@ -101,6 +111,14 @@ func (a *app) settingsView(c *ui.Context) {
 		badge = 1
 	}
 
+	undoLabels := make([]string, len(undoChoices))
+	for i, n := range undoChoices {
+		undoLabels[i] = locales.SettingsSeconds(n)
+	}
+
+	undo := locales.SettingsSeconds(int(a.undoWindow() / time.Second))
+	undoBefore := undo
+
 	a.page(c, 16, func() {
 		header(c, locales.SettingsKicker(), locales.SettingsGeneral(), locales.SettingsGeneralSub())
 
@@ -141,6 +159,11 @@ func (a *app) settingsView(c *ui.Context) {
 				}
 			})
 
+			a.card(c, "send", locales.SettingsSending(), func() {
+				ui.Field(c, locales.SettingsUndoSend(), func() { dropdown(c, &undo, undoLabels).Width(160) }).
+					Description(locales.SettingsUndoSendDesc())
+			})
+
 			a.card(c, "notify", locales.SettingsNotifications(), func() {
 				for _, acc := range a.accounts {
 					if ui.Field(c.Key(acc.ID), acc.Email, func() { ui.Switch(c, a.notifyOn(acc.ID)) }).Changed() {
@@ -168,11 +191,15 @@ func (a *app) settingsView(c *ui.Context) {
 		if ui.Button(c, locales.SettingsReset()).Clicked() {
 			*s = defaultSettings()
 			view, badge, list = 0, 0, max(slices.Index(views, s.View), 0)
+			undo = locales.SettingsSeconds(int(a.undoWindow() / time.Second))
 			a.resetShortcuts()
 		}
 	})
 
 	s.HTMLFirst, s.Badge, s.View = view == 1, badge == 0, views[list]
+	if i := slices.Index(undoLabels, undo); i >= 0 && undo != undoBefore {
+		s.UndoSend = undoChoices[i]
+	}
 
 	if *s != before {
 		a.showCounts()
