@@ -116,6 +116,8 @@
   "composeKeepDraft": "要保留此草稿吗？",
   "composeMoreOptions": "更多发送选项",
   "composeNewMessage": "新邮件",
+  "composeNoFileBody": "邮件提到了附件，但没有添加任何附件。",
+  "composeNoFileTitle": "要发送无附件的邮件吗？",
   "composeNoSubjectTitle": "要发送无主题的邮件吗？",
   "composeNotAnAddress": "不是有效地址：{addresses}",
   "composeOpenFilesFailed": "无法打开文件：{error}",

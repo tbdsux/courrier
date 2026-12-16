@@ -116,6 +116,8 @@
   "composeKeepDraft": "¿Conservar este borrador?",
   "composeMoreOptions": "Más opciones de envío",
   "composeNewMessage": "Mensaje nuevo",
+  "composeNoFileBody": "El mensaje menciona un archivo adjunto, pero no hay ninguno.",
+  "composeNoFileTitle": "¿Enviar sin archivo adjunto?",
   "composeNoSubjectTitle": "¿Enviar sin asunto?",
   "composeNotAnAddress": "No es una dirección: {addresses}",
   "composeOpenFilesFailed": "No se pudieron abrir los archivos: {error}",

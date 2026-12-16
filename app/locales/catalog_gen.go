@@ -1206,6 +1206,26 @@ func (msgs Messages) ComposeNewMessage() string {
 	return Catalog.Format(msgs.locale, "composeNewMessage", nil)
 }
 
+// ComposeNoFileBody says "The message mentions an attachment, but none is attached."
+// in the language the app shows.
+func ComposeNoFileBody() string { return In(i18n.Locale()).ComposeNoFileBody() }
+
+// ComposeNoFileBody says "The message mentions an attachment, but none is attached."
+// in the language of msgs.
+func (msgs Messages) ComposeNoFileBody() string {
+	return Catalog.Format(msgs.locale, "composeNoFileBody", nil)
+}
+
+// ComposeNoFileTitle says "Send without an attachment?"
+// in the language the app shows.
+func ComposeNoFileTitle() string { return In(i18n.Locale()).ComposeNoFileTitle() }
+
+// ComposeNoFileTitle says "Send without an attachment?"
+// in the language of msgs.
+func (msgs Messages) ComposeNoFileTitle() string {
+	return Catalog.Format(msgs.locale, "composeNoFileTitle", nil)
+}
+
 // ComposeNoSubjectTitle says "Send without a subject?"
 // in the language the app shows.
 func ComposeNoSubjectTitle() string { return In(i18n.Locale()).ComposeNoSubjectTitle() }

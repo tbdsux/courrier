@@ -116,6 +116,8 @@
   "composeKeepDraft": "이 임시 저장 메시지를 보관하겠습니까?",
   "composeMoreOptions": "추가 보내기 옵션",
   "composeNewMessage": "새 메시지",
+  "composeNoFileBody": "메시지에 첨부 파일이 언급되어 있지만 첨부된 파일이 없습니다.",
+  "composeNoFileTitle": "첨부 파일 없이 보내겠습니까?",
   "composeNoSubjectTitle": "제목 없이 보내겠습니까?",
   "composeNotAnAddress": "주소가 아님: {addresses}",
   "composeOpenFilesFailed": "파일을 열 수 없음: {error}",

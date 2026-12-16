@@ -431,10 +431,13 @@ func Reply(o Original, mine []string, all bool) Draft {
 	return d
 }
 
+// ForwardLine starts the message a forward sends on.
+const ForwardLine = "---------- Forwarded message ----------"
+
 // Forward sends o on with its attachments, files.
 func Forward(o Original, files []File) Draft {
 	var b strings.Builder
-	b.WriteString("\n\n---------- Forwarded message ----------\n")
+	b.WriteString("\n\n" + ForwardLine + "\n")
 	fmt.Fprintf(&b, "From: %s\nDate: %s\nSubject: %s\n", o.from(), o.Date.Local().Format("Mon, 2 Jan 2006 at 15:04"), o.Subject)
 
 	if o.To != "" {

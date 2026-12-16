@@ -116,6 +116,8 @@
   "composeKeepDraft": "この下書きを残しますか？",
   "composeMoreOptions": "ほかの送信オプション",
   "composeNewMessage": "新規メッセージ",
+  "composeNoFileBody": "本文で添付ファイルに触れていますが、何も添付されていません。",
+  "composeNoFileTitle": "添付ファイルなしで送信しますか？",
   "composeNoSubjectTitle": "件名なしで送信しますか？",
   "composeNotAnAddress": "アドレスではありません: {addresses}",
   "composeOpenFilesFailed": "ファイルを開けませんでした: {error}",

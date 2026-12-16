@@ -116,6 +116,8 @@
   "composeKeepDraft": "Keep this draft?",
   "composeMoreOptions": "More send options",
   "composeNewMessage": "New message",
+  "composeNoFileBody": "The message mentions an attachment, but none is attached.",
+  "composeNoFileTitle": "Send without an attachment?",
   "composeNoSubjectTitle": "Send without a subject?",
   "composeNotAnAddress": "Not an address: {addresses}",
   "composeOpenFilesFailed": "Couldn't open the files: {error}",

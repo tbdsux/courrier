@@ -252,3 +252,54 @@ func TestListViews(t *testing.T) {
 		}
 	}
 }
+
+func TestMentionsFile(t *testing.T) {
+	fwd := courrier.Forward(courrier.Original{Header: courrier.Header{Subject: "Plan"}, Body: courrier.Body{Text: "The plan is attached."}}, nil)
+	for _, c := range []struct {
+		name string
+		text richtext.Text
+		want bool
+	}{
+		{"english", richtext.NewText("I've ATTACHED the plan."), true},
+		{"french", richtext.NewText("Voici la pièce jointe."), true},
+		{"japanese", richtext.NewText("資料を添付します。"), true},
+		{"none", richtext.NewText("See you at noon."), false},
+		{"quoted", richtext.ParseHTML("<p>Thanks!</p><blockquote><p>See the attached plan.</p></blockquote>"), false},
+		{"forwarded", draftText(store.Draft{Draft: fwd}), false},
+		{"above a forward", draftText(store.Draft{Draft: courrier.Draft{HTML: "<p>Attached, as promised.</p>" + fwd.HTML}}), true},
+	} {
+		if got := mentionsFile(c.text); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestSendAsksForFile(t *testing.T) {
+	a, _, _, _ := actionsApp(t)
+	var windows []*compose
+	a.openWindow = func(cm *compose) { windows = append(windows, cm) }
+	a.newMessage()
+	cm := windows[0]
+	cm.to = []string{"pal@example.com"}
+	cm.doc.SetText(richtext.NewText("The plan is attached."))
+	cm.sendAt(time.Time{})
+
+	if !cm.askSubject || cm.askFile || len(a.outbox) != 0 {
+		t.Fatalf("no subject: ask subject %v, file %v, outbox %d", cm.askSubject, cm.askFile, len(a.outbox))
+	}
+
+	cm.askSubject = false
+	cm.send(true, false) // Send without a subject: the attachment is asked next
+
+	if !cm.askFile || len(a.outbox) != 0 {
+		t.Fatalf("no file: ask %v, outbox %d", cm.askFile, len(a.outbox))
+	}
+
+	cm.askFile = false
+	cm.d.Attached = []store.DraftFile{{File: courrier.File{Name: "plan.txt", MIMEType: "text/plain", Data: []byte("plan")}}}
+	cm.send(true, false)
+
+	if cm.askFile || len(cm.errs) > 0 || len(a.outbox) != 1 {
+		t.Fatalf("with a file: ask %v, errs %v, outbox %d", cm.askFile, cm.errs, len(a.outbox))
+	}
+}

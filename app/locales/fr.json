@@ -116,6 +116,8 @@
   "composeKeepDraft": "Garder ce brouillon ?",
   "composeMoreOptions": "Plus d’options d’envoi",
   "composeNewMessage": "Nouveau message",
+  "composeNoFileBody": "Le message parle d'une pièce jointe, mais aucune n'est jointe.",
+  "composeNoFileTitle": "Envoyer sans pièce jointe ?",
   "composeNoSubjectTitle": "Envoyer sans objet ?",
   "composeNotAnAddress": "Adresse non valide : {addresses}",
   "composeOpenFilesFailed": "Impossible d’ouvrir les fichiers : {error}",
