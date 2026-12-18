@@ -8,6 +8,7 @@ import (
 	netmail "net/mail"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -20,10 +21,8 @@ import (
 	"github.com/egoist/mygo/ui/richtext"
 )
 
-// The waits of compose: the undo window of Send, and how long after the
-// last edit a draft is saved here and on the server.
+// How long after the last edit a draft is saved here and on the server.
 var (
-	undoWindow = 5 * time.Second
 	localSave  = 2 * time.Second
 	serverSave = 30 * time.Second
 )
@@ -46,6 +45,7 @@ type compose struct {
 	saveErr     string
 	errs        map[string]string
 	askSubject  bool
+	askFile     bool // the text speaks of an attachment, and there is none
 	askClose    bool
 	done        bool // sent, kept or discarded: the window goes
 	closing     bool // in the window's close event, which closes it
@@ -582,23 +582,59 @@ func (cm *compose) validate() map[string]string {
 	return errs
 }
 
+// fileWords speak of an attachment, in each language courrier has: one
+// writes mail in any of them, whatever the app's.
+var fileWords = []string{"attach", "enclosed", "pièce jointe", "pièces jointes", "piece jointe", "pieces jointes", "ci-joint", "adjunt", "添付", "첨부", "附件", "附上"}
+
+// mentionsFile reports whether t, but for its quotes and the message it
+// forwards, speaks of an attachment.
+func mentionsFile(t richtext.Text) bool {
+	for _, p := range t.Paragraphs() {
+		if p.Style.Quote {
+			continue
+		}
+
+		var b strings.Builder
+		for _, r := range p.Runs {
+			b.WriteString(r.Text)
+		}
+
+		if strings.TrimSpace(b.String()) == courrier.ForwardLine {
+			return false
+		}
+
+		line := strings.ToLower(b.String())
+		if slices.ContainsFunc(fileWords, func(w string) bool { return strings.Contains(line, w) }) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // sendAt sends the message at at, or with zero now.
 func (cm *compose) sendAt(at time.Time) {
 	cm.at = at
-	cm.send(false)
+	cm.send(false, false)
 }
 
-// send checks the message and puts it in the outbox; force sends it
-// without a subject.
-func (cm *compose) send(force bool) {
+// send checks the message and puts it in the outbox. okSubject and okFile
+// are the sender's Send to the questions about a missing subject and a
+// missing attachment.
+func (cm *compose) send(okSubject, okFile bool) {
 	cm.syncFields()
 
 	if cm.errs = cm.validate(); len(cm.errs) > 0 {
 		return
 	}
 
-	if !force && strings.TrimSpace(cm.d.Subject) == "" {
+	if !okSubject && strings.TrimSpace(cm.d.Subject) == "" {
 		cm.askSubject = true
+		return
+	}
+
+	if !okFile && len(cm.d.Attached) == 0 && mentionsFile(cm.doc.Text()) {
+		cm.askFile = true
 		return
 	}
 
@@ -617,7 +653,7 @@ func (a *app) send(cm *compose) error {
 		return err
 	}
 
-	after := time.Now().Add(undoWindow)
+	after := time.Now().Add(a.undoWindow())
 	if !cm.at.IsZero() {
 		after = cm.at
 	}
@@ -1020,7 +1056,11 @@ func (cm *compose) form(c *ui.Context, inline bool) {
 	laterDialog(c, &cm.later, 360)
 
 	if ui.AlertDialog(c, &cm.askSubject, locales.ComposeNoSubjectTitle(), "", locales.CommonCancel(), locales.ComposeSend()) == 1 {
-		cm.send(true)
+		cm.send(true, false)
+	}
+
+	if ui.AlertDialog(c, &cm.askFile, locales.ComposeNoFileTitle(), locales.ComposeNoFileBody(), locales.CommonCancel(), locales.ComposeSend()) == 1 {
+		cm.send(true, true)
 	}
 
 	switch ui.AlertDialog(c, &cm.askClose, locales.ComposeKeepDraft(), "", locales.CommonCancel(), locales.ComposeDiscard(), locales.ComposeSaveDraft()) {
@@ -1250,7 +1290,7 @@ func (a *app) outboxView(c *ui.Context) {
 		now := time.Now()
 		for _, o := range a.outbox {
 			subj, to := outgoingSummary(o.Raw)
-			scheduled := !o.Sent && o.LastError == "" && o.SendAfter.Sub(now) > undoWindow
+			scheduled := !o.Sent && o.LastError == "" && o.SendAfter.Sub(now) > a.undoWindow()
 			ui.Row(c.Key(o.ID)).Gap(12).AlignItems(ui.Center).Padding(12, 14).Radius(12).Background(a.pal.card).Border(1, t.Border).Children(func() {
 				ui.Column(c).Grow(1).Gap(3).Children(func() {
 					ui.Text(c, subject(subj)).FontWeight(500).SingleLine()

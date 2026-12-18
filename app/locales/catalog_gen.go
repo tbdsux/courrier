@@ -1206,6 +1206,26 @@ func (msgs Messages) ComposeNewMessage() string {
 	return Catalog.Format(msgs.locale, "composeNewMessage", nil)
 }
 
+// ComposeNoFileBody says "The message mentions an attachment, but none is attached."
+// in the language the app shows.
+func ComposeNoFileBody() string { return In(i18n.Locale()).ComposeNoFileBody() }
+
+// ComposeNoFileBody says "The message mentions an attachment, but none is attached."
+// in the language of msgs.
+func (msgs Messages) ComposeNoFileBody() string {
+	return Catalog.Format(msgs.locale, "composeNoFileBody", nil)
+}
+
+// ComposeNoFileTitle says "Send without an attachment?"
+// in the language the app shows.
+func ComposeNoFileTitle() string { return In(i18n.Locale()).ComposeNoFileTitle() }
+
+// ComposeNoFileTitle says "Send without an attachment?"
+// in the language of msgs.
+func (msgs Messages) ComposeNoFileTitle() string {
+	return Catalog.Format(msgs.locale, "composeNoFileTitle", nil)
+}
+
 // ComposeNoSubjectTitle says "Send without a subject?"
 // in the language the app shows.
 func ComposeNoSubjectTitle() string { return In(i18n.Locale()).ComposeNoSubjectTitle() }
@@ -4802,6 +4822,26 @@ func (msgs Messages) SettingsRules() string {
 	return Catalog.Format(msgs.locale, "settingsRules", nil)
 }
 
+// SettingsSeconds says "{count, plural, one {# second} other {# seconds}}"
+// in the language the app shows.
+func SettingsSeconds(count int) string { return In(i18n.Locale()).SettingsSeconds(count) }
+
+// SettingsSeconds says "{count, plural, one {# second} other {# seconds}}"
+// in the language of msgs.
+func (msgs Messages) SettingsSeconds(count int) string {
+	return Catalog.Format(msgs.locale, "settingsSeconds", map[string]any{"count": count})
+}
+
+// SettingsSending says "Sending"
+// in the language the app shows.
+func SettingsSending() string { return In(i18n.Locale()).SettingsSending() }
+
+// SettingsSending says "Sending"
+// in the language of msgs.
+func (msgs Messages) SettingsSending() string {
+	return Catalog.Format(msgs.locale, "settingsSending", nil)
+}
+
 // SettingsServers says "Servers"
 // in the language the app shows.
 func SettingsServers() string { return In(i18n.Locale()).SettingsServers() }
@@ -4910,6 +4950,26 @@ func SettingsThreadsDesc() string { return In(i18n.Locale()).SettingsThreadsDesc
 // in the language of msgs.
 func (msgs Messages) SettingsThreadsDesc() string {
 	return Catalog.Format(msgs.locale, "settingsThreadsDesc", nil)
+}
+
+// SettingsUndoSend says "Undo send"
+// in the language the app shows.
+func SettingsUndoSend() string { return In(i18n.Locale()).SettingsUndoSend() }
+
+// SettingsUndoSend says "Undo send"
+// in the language of msgs.
+func (msgs Messages) SettingsUndoSend() string {
+	return Catalog.Format(msgs.locale, "settingsUndoSend", nil)
+}
+
+// SettingsUndoSendDesc says "How long a message waits after Send, so you can take it back."
+// in the language the app shows.
+func SettingsUndoSendDesc() string { return In(i18n.Locale()).SettingsUndoSendDesc() }
+
+// SettingsUndoSendDesc says "How long a message waits after Send, so you can take it back."
+// in the language of msgs.
+func (msgs Messages) SettingsUndoSendDesc() string {
+	return Catalog.Format(msgs.locale, "settingsUndoSendDesc", nil)
 }
 
 // SettingsUnsubscribeBanner says "Unsubscribe banner"
